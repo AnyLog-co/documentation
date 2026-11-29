@@ -78,33 +78,144 @@ $MY_VAR                                 # retrieve a single env var
 
 ## Node status
 
-### get status
+### Get node status
 
-Returns whether the node is running, its assigned name, and optional extra metrics:
+The `get status` command returns the operational status of a node, including
+its assigned name, uptime, and profiling status. Users can extend the returned
+information with values maintained in the node's dictionary.
 
-```anylog
+The command can be issued locally or to any peer node in the network using
+the `run client` command. This functionality allows users and applications
+to monitor distributed nodes, including their operational status, resource
+utilization, and application-specific metrics.
+
+**Usage**:
+```
 get status
+get status [where format = json]
+get status where include = [dictionary key]
+```
+
+**Command options**:
+
+| Option | Description                                                                                                                                      |
+| --- |--------------------------------------------------------------------------------------------------------------------------------------------------|
+| `format` | An optional parameter specifying the reply format to be in JSON |
+| `include` | Extends the returned information with values maintained in the node's dictionary. Multiple `include` conditions can be specified. When `include` is specified, the reply is always returned as a JSON object, regardless of whether the `format` option is specified. |
+
+#### Basic node status
+
+When executed without additional options, the command returns the node name and its operational status.
+
+**Example**:
+```
+get status
+```
+If the node name was assigned using the `set node name` command, the reply includes the assigned name.
+
+A node can issue a `get status` command to any peer in the network.
+
+**Example**:
+```
+run client (10.0.0.78:7848) get status
+[From Node 10.0.0.78:7848] 'AnyLog@24.23.250.144:7848 running'
+```
+
+If profiling is enabled, the reply also indicates that the node is running in profiling mode.
+
+#### Structured node status
+
+Specifying `format = json` returns detailed node status information as a
+JSON object.
+
+**Example**:
+```
 get status where format = json
 ```
 
-Extend the response to include monitored variables:
-```anylog
-get status where include = !!cpu_percent and include = !!disk_free
-```
-
-Example response:
+**Example reply**:
 ```json
 {
-  "assigned_name": "bachelor-query@172.233.208.212:32348",
-  "status": "running",
-  "profiling": false
+    "assigned_name": "AnyLog@24.23.250.144:7848",
+    "status": "running",
+    "profiling": false,
+    "uptime": "12:35:42"
 }
 ```
 
-Issue against a peer node:
-```anylog
-run client 10.0.0.78:7848 get status
+The returned attributes are:
+
+| Attribute | Description |
+| --- | --- |
+| `assigned_name` | The name of the node, which can be assigned using the `set node name` command. |
+| `status` | The operational status of the node. |
+| `profiling` | Indicates whether the node is running in profiling mode. |
+| `uptime` | The elapsed time since the node was started, expressed in hours, minutes, and seconds (`HH:MM:SS`). |
+
+#### Extending the node status information
+
+The `include` option allows users to extend the returned status information
+with values maintained in the node's dictionary.
+
+For example, the scheduler can be configured to periodically monitor CPU
+utilization, CPU temperature, available disk space, and disk utilization,
+and maintain the results in the node's dictionary.
+
+The `get status` command can retrieve these values together with the
+standard node status information in a single request.
+
+**Example**:
+
+Setup on the monitored node:
 ```
+cpu_percent = get node info cpu_percent
+cpu_temperature = get cpu temperature
+disk_free = get disk free d:\
+disk_percentage = get disk percentage d:\
+```
+
+Retrieving the status information locally:
+```
+get status where include = !cpu_percent and include = !cpu_temperature and include = !disk_free and include = !disk_percentage
+```
+
+Retrieving the status information from a peer node:
+```
+run client (10.0.0.78:7848) get status where include = !!cpu_percent and include = !!cpu_temperature and include = !!disk_free and include = !!disk_percentage
+```
+
+**Example reply**:
+```
+[From Node 10.0.0.78:7848]
+{
+    "assigned_name": "AnyLog@24.23.250.144:7848",
+    "status": "running",
+    "profiling": false,
+    "uptime": "12:35:42",
+    "cpu_percent": "6.7",
+    "cpu_temperature": "42.0",
+    "disk_free": "990713614336",
+    "disk_percentage": "99.05"
+}
+```
+
+When issuing the command locally, dictionary keys are prefixed with `!`.
+When issuing the command to a peer node using `run client`, dictionary keys
+are prefixed with `!!` to defer their evaluation to the target node.
+
+The dictionary keys become attribute names in the returned JSON object,
+without the `!` prefix.
+
+#### Notes
+
+* The `format` option can be specified only once.
+* Multiple `include` conditions can be specified in a single command.
+* The `include` option retrieves values maintained in the dictionary rather
+  than executing the commands used to populate them.
+* Users can leverage the scheduler to periodically update dictionary values,
+  making the `get status` command a customizable node monitoring interface.
+* The command reports the status of the node on which it is executed,
+  regardless of whether it is issued locally or remotely.
 
 ### get processes
 
@@ -147,6 +258,11 @@ get platform info
 Return the node name including the IP and Port that identifies the node. The node name is assigned using
 [set node name](#set-node-name). If a name was not assigned, the name returned is "AnyLog".
 
+**Syntax**
+
+```anylog
+get node name
+```
 
 ### get unique id
 
@@ -275,6 +391,33 @@ The resulting value can be referenced in subsequent AnyLog commands using `!date
 * Invalid timezone names or date-time expressions result in an error.
 * The command is particularly useful in scripts, scheduled processes, and dynamically constructing time-based SQL queries.
 * To retrieve the node's configured timezone and current local date and time, use the `get timezone info` command.
+
+### Get access
+
+The `get access` command checks whether a specified file or directory exists
+and determines the access permissions available to the AnyLog process on
+the current node.
+
+**Usage**:
+```
+get access [file or directory path]
+```
+
+The path can be specified explicitly or referenced using a key maintained in the node's dictionary.
+
+**Examples**:
+```
+get access /home/anylog/data
+get access !archive_dir
+get access !prep_dir
+```
+
+**Example reply**:
+```
+Exits Read  Write Exec
+True  True  True  False
+```
+
 ---
 
 ## Set command
