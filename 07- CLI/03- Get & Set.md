@@ -111,6 +111,8 @@ When executed without additional options, the command returns the node name and 
 ```
 get status
 ```
+See details at [set node name](#set-node-name) [abc](10-%20Monitoring%20Nodes.md#get-node-status)
+
 If the node name was assigned using the `set node name` command, the reply includes the assigned name.
 
 A node can issue a `get status` command to any peer in the network.
