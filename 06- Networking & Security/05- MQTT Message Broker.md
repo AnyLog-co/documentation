@@ -225,6 +225,7 @@ A single `run msg client` command can include multiple `topic = (...)` blocks.
 | `generated_tables` | `(a + b, c + d)` groups message keys so that each group is one table. Keys in no group get their own table. Used with `table_per_value = true`. |
 | `uns_objects` | `(name, name)` lists the UNS leaves to create under the topic. In case of a single topic that allows the creation of different UNS leaves. Only the listed names become objects. |
 | `uns_column` | Column name stored on each leaf object (`column = <name>`). Example: the row has a generic column `value`, so `uns_column = value` stores `column = value` on each leaf. |
+| `group_by_attributes` | `[name, ...]` lists the names whose values are stored on each UNS object as its `where` (for example `[station_id]` gives `station_id = 'WS-001'`). Stays in the topic. |
 | `policy` | Reusable mapping policy previously inserted into the blockchain. Replaces inline `dbms`, `table`, and `column...` mappings. |
 
 ## Topic matching and table naming
@@ -439,7 +440,7 @@ run uns streamer where frequency = 3
 
 * `table_per_value` and `generated_tables` require `auto_uns = true`.
 * When the policy names a table (`"table": "<name>"`), that table is used and a `table` set on the topic is ignored. To use the topic `table`, the policy `table` must be `""`.
-* A generated table name uses the topic `table` as its base when one is set (see [Table names](#table-names)).
+* A generated table name uses the topic `table` as its base when one is set (see [Table names for `table_per_value` and `generated_tables`](#table-names-for-table_per_value-and-generated_tables)).
 
 The examples in this section use the policy `weather-full`. Its `table` is empty, so the topic sets the table. Register it as shown in [Registering a Mapping Policy](#registering-a-mapping-policy).
 
@@ -449,7 +450,6 @@ The examples in this section use the policy `weather-full`. Its `table` is empty
     "id": "weather-full",
     "dbms": "env_sensor",
     "table": "",
-    "group_by_attributes": ["station_id"],
     "readings": "",
     "schema": {
       "timestamp": {"type": "timestamp", "default": "now()", "bring": "[ts]"},
@@ -468,8 +468,7 @@ The examples in this section use the policy `weather-full`. Its `table` is empty
       "wind_direction_unit": {"type": "string", "default": null, "bring": "[wind_direction_unit]"},
       "rain": {"type": "float", "default": null, "bring": "[rain]"},
       "rain_unit": {"type": "string", "default": null, "bring": "[rain_unit]"}
-    },
-    "ledger": "global"
+    }
   }
 }
 ```
@@ -564,7 +563,6 @@ ws
     "dbms": "env_sensor",
     "table": "temperature_61",
     "column": "temperature",
-    "where": "station_id = 'WS-841'",
     "id": "6f0a3c9e1d5b72a8e4c0f1d9b3a6e582",
     "date": "2026-11-30T11:46:12.391628Z",
     "ledger": "global"
@@ -589,7 +587,6 @@ ws
     "dbms": "env_sensor",
     "table": "humidity_25",
     "column": "humidity",
-    "where": "station_id = 'WS-841'",
     "id": "2e8c5a0f7d1b93e6c4a0d8f2b5e7c106",
     "date": "2026-11-30T11:46:12.412094Z",
     "ledger": "global"
@@ -676,7 +673,6 @@ ws
     "dbms": "env_sensor",
     "table": "temperature_group_62",
     "column": "temperature",
-    "where": "station_id = 'WS-852'",
     "id": "3b8e5a1d9f07c24e6d0b2a8f5c9e1d74",
     "date": "2026-11-30T11:31:45.598733Z",
     "ledger": "global"
@@ -701,7 +697,6 @@ ws
     "dbms": "env_sensor",
     "table": "humidity_group_26",
     "column": "humidity",
-    "where": "station_id = 'WS-852'",
     "id": "c05f9d2b7e18a436d1e4b0c9a7f3d285",
     "date": "2026-11-30T11:31:45.620397Z",
     "ledger": "global"
@@ -709,7 +704,7 @@ ws
 }
 ```
 
-### Table names
+### Table names for `table_per_value` and `generated_tables`
 
 The table name depends on whether the topic sets `table` and whether `generated_tables` is used:
 
@@ -724,9 +719,13 @@ For `{table}_group_{first key}`, each group gets one table named after its first
 
 Example with `table = my_table` and `table_per_value = true`, no `generated_tables`: the nine tables from the first example are named `my_table_station_id`, `my_table_location`, `my_table_temperature`, and so on, one per key.
 
+**Note:**
+
+* `group_by_attributes` on the topic is copied to every leaf only with a fixed table name (`table = my_table`), so each table's UNS object gets the same `where`.
+* Without a fixed table name, the UNS objects have no `where`.
 ### Create UNS objects for chosen leaves (`uns_objects`)
 
-In case of a single topic that allows the creation of different UNS leaves, `uns_objects = (humidity, pressure)` lists the leaves to create under the topic. Only the listed names become UNS objects, even when the message has other keys. Each object uses the topic table. Its `where` comes from `group_by_attributes` in the policy, which is `station_id` for `weather-full`. Unit keys stay as columns in the row.
+In case of a single topic that allows the creation of different UNS leaves, `uns_objects = (humidity, pressure)` lists the leaves to create under the topic. Only the listed names become UNS objects, even when the message has other keys. Each object uses the topic table. Its `where` comes from `group_by_attributes` in the topic, here `[station_id]`. Unit keys stay as columns in the row.
 
 ```anylog
 <run msg client where
@@ -739,7 +738,8 @@ In case of a single topic that allows the creation of different UNS leaves, `uns
         auto_uns = true and
         dbms = env_sensor and
         table = mqtt_weather_stations and
-        uns_objects = (humidity, pressure)
+        uns_objects = (humidity, pressure) and
+        group_by_attributes = [station_id]
     )>
 ```
 
@@ -757,8 +757,8 @@ Publish to `ws/WS-001/weather`:
 
 **Columns:**
 
-* `humidity` (leaf `ws/ws_001/weather/humidity`)
-* `pressure` (leaf `ws/ws_001/weather/pressure`)
+* `humidity`
+* `pressure`
 * `humidity_unit`
 * `pressure_unit`
 * `location`
@@ -837,7 +837,7 @@ The parent objects have no table. Each leaf's `column` is its name because `humi
 
 `uns_column = value` stores `column = value` on each leaf object.
 
-Example: the row has a generic column `value`, so each leaf stores `column = value`. This example uses a policy with `group_by_attributes = [station_id, unit]`, so each leaf's `where` includes `unit`.
+Example: the row has a generic column `value`, so each leaf stores `column = value`. This example sets `group_by_attributes = [station_id, unit]` in the topic, so each leaf's `where` includes `unit`.
 
 ```anylog
 <run msg client where
@@ -849,7 +849,8 @@ Example: the row has a generic column `value`, so each leaf stores `column = val
         policy = [policy id] and
         auto_uns = true and
         dbms = env_sensor and
-        uns_column = value
+        uns_column = value and
+        group_by_attributes = [station_id, unit]
     )>
 ```
 
@@ -959,6 +960,41 @@ The parent objects have no table.
   }
 }
 ```
+
+### Without a policy or topic mapping
+
+The one topic per measurement setup also works without a policy and without a mapping. `group_by_attributes` in the topic makes each leaf's `where` use `station_id` and `unit`:
+
+```anylog
+<run msg client where
+    broker = 192.168.1.62 and
+    port = 32050 and
+    master_node = 192.168.1.62:32148 and
+    topic = (
+        name = ws/WS-002/# and
+        dbms = env_sensor and
+        table = test_mqtt_stations and
+        auto_uns = true and
+        group_by_attributes = [station_id, unit]
+    )>
+```
+
+We assume every measurement uses the same payload, with different values (`value`, `unit`).
+
+The table has the columns from the topic payload, plus the system columns:
+
+**Columns:**
+
+* `ts`
+* `station_id`
+* `location`
+* `value`
+* `unit`
+* `source`
+* `row_id`
+* `insert_timestamp`
+* `tsd_name`
+* `tsd_id`
 
 ## Registering a Mapping Policy
 
@@ -1657,7 +1693,7 @@ All leaves point at `mqtt_weather_stations`. The leaves under `ws_001` have `whe
 
 ### One topic per measurement with value and unit
 
-Each measurement has its own topic, and every message uses the same keys: `value` holds the reading and `unit` says what it is. The topic leaf names the measurement. The policy groups by `station_id` and `unit`, so each leaf's `where` includes `unit`.
+Each measurement has its own topic, and every message uses the same keys: `value` holds the reading and `unit` says what it is. The topic leaf names the measurement. The topic sets `group_by_attributes = [station_id, unit]`, so each leaf's `where` includes `unit`.
 
 ```anylog
 <run msg client where
@@ -1668,7 +1704,8 @@ Each measurement has its own topic, and every message uses the same keys: `value
         name = "ws/WS-001/#" and
         policy = [policy id] and
         auto_uns = true and
-        dbms = env_sensor
+        dbms = env_sensor and
+        group_by_attributes = [station_id, unit]
     )>
 ```
 
@@ -1738,11 +1775,11 @@ ws
 }
 ```
 
-The `where` separates the leaves because `unit` is in the policy's `group_by_attributes`.
+The `where` separates the leaves because `unit` is in the topic's `group_by_attributes`.
 
 ### Without station_id in the payload
 
-If the payload has no `station_id`, the station is identified only by the topic path. To solve this, add the station ID to the command with `constants`, as shown [below](#solving-the-missing-station_id-with-constants).
+If the payload has no `station_id`, the station is identified only by the topic path.
 
 The published payload is:
 
@@ -1750,80 +1787,43 @@ The published payload is:
 {"location": "Fresno, CA", "ts": "2026-11-19T17:04:48Z", "value": 53.88, "unit": "degF", "source": "forecast"}
 ```
 
-#### Solving the missing `station_id` with constants
-
-Add `constants={"station_id" : "WS-001"}` to the command. The constant supplies `station_id` on every row stored by that client, so the payload does not need it. Each station needs its own client, with its own constant. This command is for station `WS-001`:
+Run one client per station and set `station_id` as a literal in the client's `column` mapping. Client for station `WS-046`:
 
 ```anylog
 <run msg client where
     broker = local and
     master_node = !ledger_conn and
     log = false and
-    constants={"station_id" : "WS-001"} and
     topic = (
-        name = "ws/WS-001/weather/temperature" and
-        policy = [policy id] and
+        name = "ws/WS-046/#" and
         auto_uns = true and
-        dbms = env_sensor
+        dbms = env_sensor and
+        column.timestamp.timestamp = "bring [ts]" and
+        column.station_id.str = "WS-046" and
+        column.location.str = "bring [location]" and
+        column.unit.str = "bring [unit]" and
+        column.source.str = "bring [source]" and
+        column.value.float = "bring [value]" and
+        group_by_attributes = [station_id]
     )>
 ```
 
-Publish to `ws/WS-001/weather/temperature`, without `station_id`:
-
-```json
-{"location": "Fresno, CA", "ts": "2026-11-19T17:04:48Z", "value": 53.88, "unit": "degF", "source": "forecast"}
-```
-
-**Tables:**
-
-* `test_mqtt_stations`
-
 **Columns:**
 
-* `ts`
-* `station_id` (from the constant)
+* `timestamp`
+* `station_id` (the literal `WS-046`)
 * `location`
-* `value`
 * `unit`
 * `source`
+* `value`
 * `row_id`
 * `insert_timestamp`
 * `tsd_name`
 * `tsd_id`
 
-**UNS tree:**
-
-```text
-ws
-└── ws_001
-    └── weather
-        └── temperature
-```
-
-The `where` includes `unit` because the policy groups by `station_id` and `unit`. The `station_id` part comes from the constant.
-
-**One UNS object example** (`ws/ws_001/weather/temperature`):
+Another alternative is to use N policies, one per station, where each policy has a literal default for `station_id`:
 
 ```json
-{
-  "uns": {
-    "name": "temperature",
-    "namespace": "ws/ws_001/weather/temperature",
-    "parent": "18e4d0b7f9a36c25e0d8b14a7f6c9e53",
-    "object_id": "5a9e1c63f0d24b87e13a6c9d2f70b418",
-    "id": "b8e4f27d1c06a93e5f2d80c7a4b16e9d",
-    "date": "2026-11-30T10:04:17.482913Z",
-    "ledger": "global"
-  },
-  "object": {
-    "name": "test_mqtt_stations",
-    "description": "object for MQTT ws/ws_001/weather/temperature",
-    "dbms": "env_sensor",
-    "table": "test_mqtt_stations",
-    "where": "station_id = 'WS-001' and unit = 'degF'",
-    "id": "5a9e1c63f0d24b87e13a6c9d2f70b418",
-    "date": "2026-11-30T10:04:17.466350Z",
-    "ledger": "global"
-  }
-}
+"station_id": {"type": "string", "default": "WS-00N"}
 ```
+
