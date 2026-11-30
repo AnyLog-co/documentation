@@ -408,7 +408,6 @@ column.info = (type = str and value = "bring [info]" and optional = true)
 ## Auto UNS Policies
 
 Set `auto_uns = true` when AnyLog should infer schema and generate UNS policies from matching MQTT topics.
-`auto_uns` is the option that was previously named `dynamic`.
 
 ```anylog
 <run msg client where
@@ -417,8 +416,7 @@ Set `auto_uns = true` when AnyLog should infer schema and generate UNS policies 
     topic = (
         name = "Plant/#" and
         dbms = new_company and
-        auto_uns = true and
-        table_name_as_topic = true
+        auto_uns = true
     )>
 ```
 
