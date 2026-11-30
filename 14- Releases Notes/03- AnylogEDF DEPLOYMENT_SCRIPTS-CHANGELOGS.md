@@ -1,28 +1,110 @@
 ---
-title: Changelog
+title: Deployment Scripts Repo Changelog
 description: Release history and notable changes for AnyLog deployment scripts.
 layout: page
+source: https://github.com/AnyLog-co/docker-compose
 ---
 
-<!---
-### 📜 Change Log
- **Date**   | **Name**       | **Change**         | **Version** |
- |------------|----------------|------------------|----------|
- |            |                |                  |          |
- | 2026-07-20 | Eric Aquaronne | added change log | 2.0.2606 |
+## 2.1.2611 (November 2026 · 9ea0519 · 2026-11-27)
 
---->
+### ✨ New Features
+- **Barbara support**: deployment supports the new Barbara params, with a working Barbara example
+- **DNS support**: nodes can be deployed using DNS names
+- **`FORCE_DISABLE_ALL`**: when set, disables everything beyond the configs required for the specified node type
+- **Automated MCP**: MCP is set up automatically so the connection is made from the Claude side. MCP now runs on the system query node by default; configure it manually for other uses
+- **Unified license and status script**: license key handling and node status validation moved out of the policy into one script
+- **Blockchain seed for non-master nodes**, and removed where it isn't needed
+- **`monitoring_scheduler_env_params`**: new param for variables that repeat across monitoring schedules
+- **Sample data**: weather station sample scripts (Customers and Data generator), wind turbine 2 test data, and basic random data with a hard-coded value for scale testing
 
-## Unreleased
-<!-- last-processed: 4f8345a (2026-04-29) -->
+### 🔄 Changes
+- Customer scripts use `auto_uns = true` instead of `dynamic = true`
+- Node name and cluster name logic reworked
+- When `!create_policy == true`, the manual blockchain sync is skipped
+- When `!tcp_bind == false` and `!policy_tcp_bind == false`, the external IP is checked as well
+- Ledger connection logic is enforced
+- Config publisher is commented out
 
-<!-- Developers: add bullets below as changes land in your branch -->
+### 🐛 Bug Fixes
+- Node monitoring: `query` was parsed as a command, so it is now defined as a variable
+- Fixed handling of overlay vs. no overlay
+- Fixed missing params, a path issue, and order of operations in node deployment
+- Fixed an `if` that should have been `else if` in the data generator, and missing weather data
+- Monitoring prints a warning instead of an error where the issue isn't fatal
+
+### ⚙️ Infrastructure & DevOps
+- Version bumped to 2.1.2611
+- Version control and changelog updates
+
+---
+
+## 2.1.2610 (October 2026 · 2e24415 · 2026-10-30)
+
+### ✨ New Features
+- **Zero-touch node naming**: nodes get generic names automatically, operator naming is smarter, `is_primary` is set automatically, and clusters and operators are numbered from the existing policy count. The company name comes from the license key when not set manually, and a pre-defined ID can be supplied
+- **Config policies**: a node can be linked to a config policy (config/node relation), config info is stored on the node policy, and the deployment uses a config policy ID when one is given
+- **Node monitoring by default**: node monitoring is now on unless explicitly disabled; storage and forwarding work as before. Monitoring policies are pre-created, monitoring runs on scheduler 2, and node types other than operator, publisher or generic skip it
+- **Database options**: new `almgm` database type and `disable_ha` option, an option to disable partitions, and working PostgreSQL and SQLite setups. `system_query` is integrated with query nodes, and remote-GUI query nodes are identified as such
+- **Networking**: new VPN advertise flag; node policies can use the local IP when the network is not bound; self-IP loopback in `set_params.al`; correct `127.0.0.1` ledger connections across different ports; broker configs
+- **Orchestrator support** in node deployment
+- **`SCRIPT_DEBUG`**: when enabled, turns on `set debug on` in every script file
+- **Southbound / Industrial**: Sparkplug B examples using mapping, dynamic topic (`dynamic = true`) examples, a DNP3 example, and license key support
+- **Customers**: Schneider weather station use case and a Dados script
+- **Data generator**: vessel data, ProveIt data and MQTT calls. ProveIt MQTT topics now use a `proveit/` prefix, and the `vessel-data` topic is renamed `vessel-data-agg`
+- **Sample scripts**: row count per node, notifications for all tables in the network (including water and waste water plants), relative-to-actual tag mapping, and a message when no data is found
+
+### 🐛 Bug Fixes
+- **Policies**
+  - Fixed duplicate policies: the orchestrator policy no longer duplicates, and the hostname is no longer part of the policy
+  - Fixed policy validation for overlay and TCP bindings; the node name is now validated along with network configs
+  - Fixed an `else if` bug that overwrote the node name, a node policy cluster issue, and policy configs for a first operator on a second cluster
+  - Fixed default ledger selection and a missing `!` in policy configs
+  - Re-added exit scripts to fix a bug
+- **Database**: fixed the AnyLog database not being created, and a sync bug
+- **Monitoring**
+  - Fixed repeated values in monitoring
+  - Fixed the `schedule` parameter not being written correctly, a missing comma in `store_monitoring_dest`, a duplicate command, an `if`/`else` bug, and the scheduler setup
+  - Monitoring now uses IP instead of hostname
+- **Other**
+  - Fixed IP issues in node deployment and a wrong Docker path
+  - Fixed power plant MQTT and Sparkplug bugs, and missing variables in the water plant
+  - Fixed the location of the `master_node` param for dynamic topics
+
+### 🔧 Improvements
+- Faster deployment: sleeps removed, blockchain sync runs at the end with a wait in every case, and cluster/operator sync was reworked
+- Simplified cluster logic, license process, self lookup and node naming
+- Archive node name validation and removal of duplicate code
+- Hard-coded MQTT values removed
+- Renamed `default_dbms` → `msg_dbms` and `run schedule` → `schedule`
+- Simplified notifications
+
+### ⚙️ Infrastructure & DevOps
+- Image build tag naming, with an option to hide the tag
+- Removed unneeded code across Archive, Customers, Data generator and Test
+- Version bump
 
 ---
 
 ## 2026
 
-### [4f8345a] · 2026-04-29 (latest)
+### [bf794d5] · 2026-06-19 – 2026-06-23
+
+| Date | Commit | Author | Summary |
+|------|--------|--------|---------|
+| 2026-06-22 | — | Ori Shadmon | Removed customer- and Ori-specific files (Archive, Customers, Test) |
+| 2026-06-22 | — | Ori Shadmon | Smart city data generator reorg — improved MQTT logic, notifications, node monitoring + param configs |
+| 2026-06-22 | — | Ori Shadmon | Node deployment — zero-touch support, node/cluster naming rework, monitoring policy integration |
+| 2026-06-22 | — | Ori Shadmon | Node deployment / Database — operator helpers, monitoring DB creation, PSQL support |
+| 2026-06-22 | — | Ori Shadmon | Node deployment / Policies — cluster numbering and naming fixes, monitoring policy simplification |
+| 2026-06-22 | — | Ori Shadmon | Southbound / Industrial — Modbus mapping logic |
+| 2026-06-22 | — | Ori Shadmon | Southbound / Monitoring — node monitoring, zero-touch support, syslog and Docker monitoring |
+| 2026-06-22 | — | Ori Shadmon | Docker — working docker builder |
+| 2026-06-22 | — | Ori Shadmon | General — file naming, image builder command, versioning, changelog cleanup |
+| 2026-06-19 | — | pintomax | Sample scripts — fixed waste plan notifications |
+
+---
+
+### [4f8345a] · 2026-04-29
 
 | Date | Commit | Author | Summary |
 |------|--------|--------|---------|

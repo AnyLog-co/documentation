@@ -1,24 +1,194 @@
 ---
-title: Changelog
+title: AnyLog Source Code Changelog
 description: Release history and notable changes across all AnyLog Network versions.
 layout: page
 ---
 
-<!---
-### 📜 Change Log
- **Date**   | **Name**       | **Change**         | **Version** |
- |------------|----------------|------------------|----------|
- |            |                |                  |          |
- | 2026-07-20 | Eric Aquaronne | added change log | 2.0.2606 |
+## 2.1.2611 (November 2026 · c9f3adf · 2026-11-27)
 
---->
+### ✨ New Features
+- **MQTT UNS column options**: MQTT topics accept `uns_column` and `uns_objects`, and the column name is saved in the UNS leaf object (AB-292, #496)
+- **MQTT `table_per_value` and `generated_tables`**: new MQTT UNS options to split values into generated tables. With a fixed table name, `_group_` is used as the intermediate name for generated tables, and group tables are not created when the first element in the group does not exist (AB-294, #499)
+- **Automatic UNS for OPC UA**: `auto_uns = true` generates UNS policies for OPC UA sources. `group_by_attributes` is taken from the mapping policy, stored on the OPC UA leaf object and copied onto the generated client (AB-258, #486)
+- **OPC UA variable grouping**: sibling OPC UA variables are grouped into one table (AB-255, #482)
+- **UNS for EtherNet/IP**: EtherIP sources now support UNS (AB-268, #492)
+- **Modbus UNS and mapping**: Modbus UNS support (#489), Modbus details added to the UNS object, `convert` and `formula` modifiers in Modbus maps (#487), named outputs from a single register read, and constants with `emit true|false` for registers
+- **HomeAssistant connector**: new connector for ingesting HomeAssistant data, with follow-up improvements (#475)
+- **TPM support**: Trusted Platform Module functionality for blockchain and node identity, with TPM directory and init support in deployment scripts (#397, #478). Certificate handling is still under review
+- **UNS payload resolution**: `bring [dbms]` and `bring [table]` are resolved from the payload (AB-284). Number and boolean types are now supported
+- **Plugin commands**: new `get installed plugins` / `get loaded plugins`, and a clear error reply when a library or plugin is missing
+- **`get virtual tables` JSON output**: now accepts `format = json` (#485)
+- **Deployment**: deploy AnyLog with an access key, a deployment entrypoint, and JSON-to-env conversion for JSON-based configs (`convert_json2env.py`)
+- **Encrypted tracebacks**: compiled builds emit encrypted tracebacks, with documented steps for decrypting them
 
-## Unreleased
-<!-- last-processed: 8fca3c8 -->
+### 🐛 Bug Fixes
+- **MQTT**
+  - Fixed the PUBACK packet type for QoS 1 publishes
+  - Fixed an `UnboundLocalError` in `process_using_bring` and an unhandled return value (#497)
+  - A table name set on the topic is now honored as written, including when a mapping policy is used, and the mapping's `group_by_attributes` is applied (AB-286, AB-287, #495)
+  - An explicit topic table is kept when `dynamic` is on (CT-39, #488)
+  - `table_prefix` and `table_name_as_topic` are allowed with a policy and give clear errors when misused (AB-302, #498)
+  - Fixed AB-283 and AB-284
+  - Fixed wildcard topics, table and database names, and backslash vs. forward slash paths on Windows
+- **OPC UA**
+  - Inserts one row per parent when `table=` is set
+  - Connecting no longer closes stderr
+  - Tag lookup is scoped to the server URL, fixing the same node on different servers
+  - A default timestamp is added when missing
+- **UNS**: fixed UNS protocol fields (#504)
+- **Policies and blockchain**
+  - Fixed the unique ID check in policies
+  - Fixed default values for policies (AB-271) and an error in `create policy` (AB-269)
+  - Fixed the new operator policy and standalone operator startup
+  - The REST reply to `create policy` is now returned correctly
+- **Commands**
+  - Fixed an `if`/`else` bug (AB-281)
+  - Fixed aggregations
+  - Fixed help for Enterprise commands
+  - Fixed `set` with a variable, and environment variables with an extra word
+- **Other**
+  - Fixed MCP calls
+  - Fixed the hash calculation when a HomeAssistant message has no file name
+  - Fixed `default_plugin_root` in the Docker setup
 
-<!-- Developers: add bullets below as changes land in your branch -->
+### 🔧 Improvements
+- DNP3 and Modbus now share common routines (#491), and PLC UNS handling was refactored into common code (#493)
+- MQTT clients with a mapping now show as Dynamic
+- Removed unused PLC code
+
+### ⚙️ Infrastructure & DevOps
+- **Optional video package**: OpenCV, PyAV, NumPy, Pillow, and yt-dlp are no longer part of the default build. `./build_anylog.sh --with-video` (or `ANYLOG_WITH_VIDEO=1` / Docker `--build-arg WITH_VIDEO=1`) installs them into `plugins/video` and the node loads that directory at runtime. They are not compiled into `anylog_agent`. See `build/README.md` (#484)
+- **Optional Milvus plugin**: `plugins/milvusdb` and the embedding model are no longer part of the default build. `./build_anylog.sh --with-milvus` (or `ANYLOG_WITH_MILVUS=1` / Docker `--build-arg WITH_MILVUS=1`) installs them. See `build/README.md` (#484)
+- Image builder rewritten to support multiple formats, image tag/label and description, and printing the Docker build command
+- Nuitka's tests and manuals are left out of the vendored compiler, `third_party` is ignored when building, and `COMMON_NOFOLLOW_FLAGS` now includes `lxml`
+- Android image compilation (testing)
+- Docker deployment process cleanup, including Docker log removal and branch cloning
+- Requirements files cleaned up and unused files removed
+- License files updated, changelog markdown auto-generated, and build docs added
 
 ---
+## 2.1.2610 (October 2026 · a21fc5e · 2026-10-27)
+
+### ✨ New Features
+- **MQTT Sparkplug B**: `run msg client` can decode Sparkplug B payloads with `decode = sparkplugb`. The option is set on the client, not on the topic (#459, #460)
+- **MQTT over WebSocket**: the message client can connect over WebSocket. A `tls_insecure` option is available for lab setups (#463)
+- **MQTT broker TLS and user authentication**: `run message broker` accepts `enable_tls`, `tls_cert`, `tls_key`, `users_ca` (a file, or a `ca` policy read from the blockchain) and `allowed_users`. TLS and user details now appear in `get local broker` (#441)
+- **MQTT dynamic topics**: topics with a `#` wildcard add tables dynamically. The `dynamic` flag can be set on the command line or in the policy, and a new `full_path` option gives nested dynamic topics unique table names
+- **DNP3 client**: new DNP3 connector built on the `yadnp3` wrapper around opendnp3, with TLS support (#429)
+- **Automatic UNS for Modbus/DNP3**: UNS policies are generated automatically for Modbus and DNP3 sources. EdgeLake builds skip this (#439, #451, #455)
+- **Object policies alongside UNS**: creating a UNS policy also creates an `object` policy, linked through `object_id`. UNS and object policies are now decoupled (#449)
+- **MinIO (S3 API) and Milvus vector database support**: new storage connectors, with `run client ()` vector queries and `metric_type` on collection create (#433)
+- **Remote certificate signing**: a node can sign a certificate remotely (`mp-create-certificate`), with clearer error messages (#445)
+- **Scheduler commands**: new `reset scheduler <id>` (#470), and scheduled tasks can be written as `name = command` (#477). The help text now documents `schedule scheduler = <id>` (#471)
+- **`blockchain get` extensions**: `bring.parents`, `is declared` / `not declared` filters, `extend` support in policies, `contains` searches across all attribute values (`blockchain get operator where {} contains FR`), and root policies with `include cluster where ...`
+- **Policy deletion**: rework of how policies are deleted and how the ledger is re-indexed afterward
+- **`for` loop command** in AnyLog scripts
+- **PLC mapping policies**: PLC sources support mapping policies, and `plc struct` works for `type = etherip | opcua` (#454)
+- **License commands**: `get new license key where ...` and `set license key`
+- **`test node` / `test network clusters`**: `test node` checks policy linkage, including after a blockchain merge. `test network clusters` moved to the Enterprise edition
+- **`get version where details = true`**: cleaner version output that no longer needs `setup.cfg` (#436, AB-176)
+- **MCP**: new `get local tables where dbms = ...`. Removed the MCP `get database` call, which returned local rather than global databases
+- **`member_id` local table**: persists the operator member ID (AB-124, #418)
+
+### 🐛 Bug Fixes
+- **Blockchain**
+  - `blockchain get` no longer crashes with `IndexError` after a policy is deleted, and `bring.paths` handles parents deleted mid-walk (#467)
+  - Fixed transfers of large blockchain files; master and relay nodes now use temporary file names (DEV-64, #440)
+  - Blockchain sync: the requesting node now sets the destination file ID, and sync error messages are clearer
+  - Fixed `blockchain update`, `blockchain write`, delete-blockchain, the parent hash table on single-policy insert, root-policy definition, and policy IDs given as a list
+- **UNS**
+  - Two operators sharing a topic no longer create duplicate UNS policies. The policy ID is now a hash of the namespace and excludes `source_node` (#468)
+  - `dynamic = true` from the topic is honored when the policy has no table (AB-231, #468, #476)
+  - Fixed dynamic UNS creation when the table name itself is dynamic (#474)
+  - Restored table names with a counter for automatic UNS (#462)
+  - Fixed reuse of an existing UNS table (AB-212)
+  - With `table_name_as_topic = true`, the UNS name is now the last topic segment
+- **MQTT**
+  - Fixed mapping-policy handling (AB-202, #460)
+  - Fixed `run msg client` with two topics where one is dynamic and the other is not
+  - Fixed messages without a table name, and unvalidated MQTT return values
+- **Data and SQL**
+  - Fixed a crash when inserting data as a long array (AB-240, #473)
+  - Fixed SQL containing `!-`, SQL statement parsing on PostgreSQL, numeric data typed as string, a missing double quote in mapping, and a conversion error in JSON-to-insert mapping
+  - Fixed doubles output as strings, casting format, an extra space in query results assigned to a variable, and `!` in SQL table names
+  - Fixed cross-cluster queries with `include` and `period` (#425)
+- **Commands**
+  - Invalid tasks are now rejected instead of scheduled (AB-206, #469)
+  - Fixed the `incr` function with two variables (AB-189, #443)
+  - Fixed unicode decode errors in the message server, and message rules without syslog (#444)
+  - Fixed `run client ()` timeout handling (#428) and a startup issue (#431)
+- **PLC**: fixed `plc struct` commands and their dbms/table options (AB-197, #454)
+- **Other**
+  - Fixed the Grafana API and MCP replies to clients
+  - Fixed `get columns ... format = mcp`
+  - Fixed gRPC error exit
+  - Fixed `get hardware id` and the license-key commands
+  - Fixed an unresponsive socket
+  - Fixed JSON structure printing
+  - Ports are now parsed as strings, not booleans (#437)
+  - Query and master nodes now get a `None` broker port
+
+### 🔧 Improvements
+- Errors raised through `output_box` are now visible to the user in most cases (PLC generic, EtherIP, DNP3) (#452)
+- REST POST reply messages are suppressed and written to the event log instead (AB-178)
+- Reworked TCP message send/receive, tuned the listener's `socket.SOMAXCONN` and improved TCP error messages
+- `mcp_server` relocated within the codebase
+- Mapping policies now carry `params`
+- `sec_time` defaults to a non-zero value (20) when not set
+- JSON output from queries is formatted
+- AI video components split out (separation of concerns)
+
+### ⚙️ Infrastructure & DevOps
+- Nuitka commercial build: build fixes, a `TAG` option, updated image names and expanded README docs. The build also works on macOS for both basic and Nuitka images (#453)
+- Plugin split builds unified behind `build_anylog.sh` and `Dockerfile-nuitka` (#418)
+- pip packages updated to resolve vulnerabilities, and `dnsutils` removed from the image
+- License generator added, license files updated and reformatted
+- Docker image includes network tools. `INIT_TYPE=prod` is the default, and deploy-node supports `CONFIG_VERSION`
+- Deployment scripts improved for branch management, plus updated node and local configs
+- Build logic and CI workflow updates
+
+---
+## 1.5.2606 (June 2026 · d0ee1b1 · 2026-06-25)
+
+### ✨ New Features
+- **Nuitka compilation support**: Docker builds now support both Nuitka (`Dockerfile-nuitka`) and Cython (`Dockerfile-basic`); `image_builder.sh` lets users choose either path at build time
+- **`test node cluster` command**: new diagnostic command to validate cluster-level node configuration
+- **Modbus PLC data ingestion**: full Modbus client integration for reading PLC data into AnyLog tables
+- **TCP automatic reconnect**: TCP client now automatically reconnects on connection errors without manual intervention
+- **UNS `namespace` parameter**: namespace can now be specified explicitly in UNS/mapping configurations
+- **UNS `dynamic=true` option**: UNS policies now support dynamic mode for flexible topic-to-table routing
+- **`get tsd list` JSON format option**: `get tsd list` now accepts `format=json` for structured output
+- **`get system threads where stack=true`**: new option to display the full stack trace of all running threads
+- **Compile type in version output**: `get version` now reports whether the node is running source, Cython, or Nuitka
+- **gRPC improvements**: updates to gRPC layer from Massimiliano, integrated across commands, networking, and database subsystems
+
+### 🐛 Bug Fixes
+- Fixed `map_json_to_insert.py` L705 — when no mapping policy is provided, attribute-value pairs now correctly transform to column values
+- Fixed import error in `ethereum.py`
+- Fixed `protocol_name.lower()` crash when `protocol_name` is `None` in `message_server.py`
+- Fixed open socket error in networking layer
+- Fixed error aggregation reporting in commands
+- Fixed policy output formatting
+- Fixed help text for `test node` and `test cluster` commands
+- Fixed `requests.exception` → `requests.exceptions` typo causing networking failures
+- Fixed PLC client URL validation for OPC-UA and EtherIP endpoints
+- Fixed retrieval of mapping policy with ID 0
+
+### 🔧 Improvements
+- Removed unused `continue` + `break` logic in gRPC startup that was causing false-negative errors when running from source
+- Improved error messages across commands and database layer
+- Lazy import logic added for method resolution, reducing startup overhead
+- Deployment no longer requires `setup.cfg` to be present
+
+### ⚙️ Infrastructure & DevOps
+- Migrated Docker base build from PyInstaller to Nuitka; PyInstaller path retired
+- `image_builder.sh` introduced to manage Nuitka vs Cython image builds
+- Docker documentation updated to include test suite quickstart and quick-start guide; remote Nuitka publish support added; image name reverted to stable convention
+- Nightly build pipeline added
+- Version control automation tied to build process
+- CI/CD workflow simplified and permission issues resolved
+- Version bumped to reflect build process changes
+
 ## 1.4.2604 (April 2026 · acf221c · 2026-04-29)
 
 ### April 2026 (version 1.4.2604)
@@ -185,6 +355,7 @@ multi-node rollouts.
 |            |          | (AE) `exit mqtt` replaced by `exit msg client [n/all]` |
 | 2025-01-02 | [c03b82] | (AE) OPC-UA support — initial release |
  
+
 ---
 
 ## 2024 — Year in Review
@@ -254,6 +425,8 @@ major theme, enabling operators to manage distributed nodes without direct shell
 introduced for handling unstructured data alongside time-series. PostgreSQL was established as a production-grade 
 backend alongside SQLite. Mapping policies were introduced to declaratively transform incoming data, and the 
 operator/publisher model was refined for multi-node topologies.
+
+
 
 ---
 

@@ -1,23 +1,68 @@
 ---
-title: Changelog
-description: Release history and notable changes for AnyLog deployment scripts.
+title: Docker Compose Repo Changelog
+description: Release history and notable changes for AnyLog Docker Compose deployments.
 layout: page
+source: https://github.com/AnyLog-co/docker-compose
 ---
 
-<!---
-### 📜 Change Log
- **Date**   | **Name**       | **Change**         | **Version** |
- |------------|----------------|------------------|----------|
- |            |                |                  |          |
- | 2026-07-20 | Eric Aquaronne | added change log | 2.0.2606 |
---->
+## v2.1.2611 — November 2026
 
-## Unreleased
-<!-- last-processed: 4f8345a (2026-04-29) -->
+*Commits `ff8ec21..224a25a` · 2026-10-27 – 2026-11-26 · Ori Shadmon*
 
-<!-- Developers: add bullets below as changes land in your branch -->
+### Added
+- `extra_hosts: - host.docker.internal:host-gateway` in the Docker configs so containers can reach the host.
+- CI: version-control GitHub workflow.
+
+### Changed
+- Reordered the node configs (generic, master, operator, publisher, query, standalone, Remote GUI) and validated them against deployment-scripts; updated the deployment-scripts path.
+- Updated license key handling and file permissions in the Docker configs.
+- Updated the build script.
+- Updated the operator monitoring config.
+- Merged `os-dev` into the Docker configs, `Makefile` and support services (Grafana, MongoDB, Ollama, PostgreSQL, Remote GUI).
+
+### Removed
+- `IGNORE_EXTERNAL_DNS: true` from the configs.
+- Unused files and settings; cleaned up the changelog.
 
 ---
+
+## v2.1.2610 and earlier — through October 2026
+
+*Commits up to `175e6da` · through 2026-10-27 · Ori Shadmon, Roy Shadmon, Mark Davidson*
+
+> v2.1.2610 (October) and v2.1.2609 (September) are combined here until the commits are split by month.
+
+### Added
+- **License key integration** (#31): license logic, a single license generator and license info file, a registration server, and a dockerized license server using a shared directory. The license step is skipped when the key comes from a file.
+- **Remote GUI** support (1.0.0 → beta2 → 1.2.1), including a configurable hostname.
+- **Support services**: multiple databases with Grafana, multiple containers, PostgreSQL, MongoDB and Ollama; syslog through the `Makefile`.
+- **Zero-touch deployment**: automatic node and container naming, network-specific Docker processes, and a forced template type.
+- `REMOTE_CONN` support for nodes.
+- Monitoring support.
+- WSL support (#35) with port-based networking; Colima builder fix.
+- Support for adding personal scripts to a container.
+- `exec-root` option to attach as root, a BusyBox debug option, and testing/validation tools in the `Makefile`.
+- Standalone operator configuration; Schneider configs.
+- CI: version control and changelog logic (#29) — creates `CHANGELOG.md` if it's missing.
+
+### Changed
+- The `Makefile` now runs through a shell script; READMEs updated to match.
+- Users can omit the `anylog-` prefix in default options.
+- `sed` commands fixed to work with the `Makefile` (#26); quote normalization in `prep_configs.sh` refactored.
+- Env files and the deployments-repo branch updated.
+- Node configs aligned with the reference config files; empty values are commented out rather than left empty.
+
+### Fixed
+- Handling when cluster, company, node or container names are missing.
+- Volume issues, `deploy.sh` and helper scripts, license-server IP address, quoting of the license key, deployment-scripts login, and the missing `-it` flag.
+- Restored the PostgreSQL service after it was removed by accident.
+
+### Removed
+- Customer use cases, unused Docker env files, and debug mode.
+
+---
+
+*For the full commit-level history, run `git log` or browse the repository on GitHub.*
 
 ## 2026
 
