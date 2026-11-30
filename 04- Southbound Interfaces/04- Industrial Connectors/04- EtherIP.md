@@ -447,7 +447,9 @@ With `auto_uns = true` and `master_node`, the EtherNet/IP ingest is registered i
 
 The examples below were run against a simulator at `url = 127.0.0.1:44818` with `frequency = 2`, `dbms = env_sensor`, and `master_node = 192.168.1.62:32148`. Tag values change on every read. The `BF1` and `BF2` examples use `url = 127.0.0.1:44820`.
 
-**One table, UNS on.** Each node is one column, and each tag is one UNS leaf:
+### One table, UNS on
+
+Each node is one column, and each tag is one UNS leaf:
 
 ```anylog
 <run plc client where
@@ -537,7 +539,9 @@ A UNS entry and its object, for one tag (`WeatherReadings.pressure`) in the `eth
 }
 ```
 
-**UNS, Group by monitor_id, weather nodes, one table.** `group_by_attributes` puts a `where` on each leaf, taken from the first read. `monitor_id` is read as a PLC tag, so it is also in `nodes`:
+### UNS, Group by monitor_id, weather nodes, one table
+
+`group_by_attributes` puts a `where` on each leaf, taken from the first read. `monitor_id` is read as a PLC tag, so it is also in `nodes`:
 
 ```anylog
 <run plc client where
@@ -615,7 +619,9 @@ A UNS entry and its object, for one tag (`WeatherReadings.temperature`) in the `
 }
 ```
 
-**One table per tag.** Insert one tag policy per tag, then run the client without `table`:
+### One table per tag
+
+Insert one tag policy per tag, then run the client without `table`:
 
 ```json
 {
@@ -701,7 +707,9 @@ A UNS entry and its object for the leaf `BF1.SmallRangeInt`. The `uns` part give
 }
 ```
 
-**Mapping policy with** `group_by_attributes`**.** A mapping policy names the table, the columns, and the `group_by_attributes`. The tag `plc_id` is not a PLC tag. It is a constant passed on the command. Insert the policy:
+### Mapping policy with `group_by_attributes`
+
+A mapping policy names the table, the columns, and the `group_by_attributes`. The tag `plc_id` is not a PLC tag. It is a constant passed on the command. Insert the policy:
 
 ```json
 {
@@ -838,7 +846,9 @@ UNS result:
 }
 ```
 
-**Mapping policy with** `params`**, two devices.** One policy names the table and the columns for two devices, `BF1` and `BF2`. Each `params` row is one device. The first value of a row is a literal (`BF2` or `BF1`), and the others are tags. In the schema, `params.0` is the `monitor_id` column, and `params.1` to `params.12` are the tag columns. A BF1 tag and a BF2 tag at the same position go to the same column. The policy has no `group_by_attributes`, so the command adds it. Insert the policy:
+## Mapping policy with `params`, two devices
+
+One policy names the table and the columns for two devices, `BF1` and `BF2`. Each `params` row is one device. The first value of a row is a literal (`BF2` or `BF1`), and the others are tags. In the schema, `params.0` is the `monitor_id` column, and `params.1` to `params.12` are the tag columns. A BF1 tag and a BF2 tag at the same position go to the same column. The policy has no `group_by_attributes`, so the command adds it. Insert the policy:
 
 ```json
 {
@@ -979,7 +989,9 @@ A UNS entry and its object for the leaf `BF1.DCBusVoltage`. The `column` is the 
 }
 ```
 
-**Mapping policy without** `params`**, with** `monitor_id` **from a constant.** This policy reads each tag directly with `bring`, as in the `ether_plc_weather` example. `monitor_id` has no tag, so it is a generic column: `bring` is `[monitor_id]`, and the value comes from `constants` on the command. The same policy can be used by more than one client, each with its own `monitor_id`. Insert the policy:
+### Mapping policy without `params`, with `monitor_id` from a constant
+
+This policy reads each tag directly with `bring`, as in the `ether_plc_weather` example. `monitor_id` has no tag, so it is a generic column: `bring` is `[monitor_id]`, and the value comes from `constants` on the command. The same policy can be used by more than one client, each with its own `monitor_id`. Insert the policy:
 
 ```json
 {
@@ -1067,6 +1079,190 @@ A UNS entry and its object for `BF1.Running`. The constant is a key on the objec
     "column": "bf1_running",
     "dbms": "env_sensor",
     "table": "eip_direct"
+  }
+}
+```
+
+# Multiple weather stations
+
+Two weather stations are read by two clients that use the same mapping policy and write to the same table. If the stations are all the same, their UNS paths are identical, so each client needs its own UNS prefix to differentiate them: `etherip_weather/WS-001` and `etherip_weather/WS-002`. Each client sets its own `station_id` as a constant. The tag `station_id` is not a PLC tag, so no new tag is declared in either PLC. If `station_id` is a PLC tag in each PLC, the client reads it from the PLC, and you do not need to pass the `station_id` constant. Insert the policy:
+
+```json
+{
+  "mapping": {
+    "name": "weather_stations_etherip",
+    "dbms": "env_sensor",
+    "table": "weather_stations_etherip",
+    "group_by_attributes": ["station_id"],
+    "schema": {
+      "timestamp": {"type": "timestamp", "bring": "[timestamp]"},
+      "station_id": {"type": "string", "bring": "[station_id]"},
+      "weatherreadings_temperature": {"type": "float", "bring": "[WeatherReadings.temperature]"},
+      "weatherreadings_humidity": {"type": "float", "bring": "[WeatherReadings.humidity]"},
+      "weatherreadings_pressure": {"type": "float", "bring": "[WeatherReadings.pressure]"},
+      "weatherreadings_wind_speed": {"type": "float", "bring": "[WeatherReadings.wind_speed]"},
+      "weatherreadings_wind_direction": {"type": "float", "bring": "[WeatherReadings.wind_direction]"},
+      "weatherreadings_rain": {"type": "float", "bring": "[WeatherReadings.rain]"}
+    }
+  }
+}
+```
+
+```anylog
+blockchain insert where policy = <policy> and local = true and master = 192.168.1.62:32148
+```
+
+The table `weather_stations_etherip` does not record which client wrote each row. The `station_id` column does.
+
+### Example 1 - station_id is a PLC tag, no constant
+
+Each client reads `station_id` from its own PLC, so `constants` is not passed. `auto_uns = true`, so these runs write UNS entries under `etherip_weather/WS-001` and `etherip_weather/WS-002`:
+
+```anylog
+# Client 1 on Operator 1
+<run plc client where
+    name = eip_ws001_tag and
+    type = etherip and
+    url = 192.168.1.101:44818 and
+    frequency = 2 and
+    dbms = env_sensor and
+    policy = [policy id] and
+    auto_uns = true and
+    master_node = 192.168.1.62:32148 and
+    uns_prefix = etherip_weather/WS-001 and
+    nodes = ["station_id",
+             "WeatherReadings.temperature",
+             "WeatherReadings.humidity",
+             "WeatherReadings.pressure",
+             "WeatherReadings.wind_speed",
+             "WeatherReadings.wind_direction",
+             "WeatherReadings.rain"]
+>
+```
+
+```anylog
+# Client 2 on Operator 2
+<run plc client where
+    name = eip_ws002_tag and
+    type = etherip and
+    url = 192.168.1.102:44818 and
+    frequency = 2 and
+    dbms = env_sensor and
+    policy = [policy id] and
+    auto_uns = true and
+    master_node = 192.168.1.62:32148 and
+    uns_prefix = etherip_weather/WS-002 and
+    nodes = ["station_id",
+             "WeatherReadings.temperature",
+             "WeatherReadings.humidity",
+             "WeatherReadings.pressure",
+             "WeatherReadings.wind_speed",
+             "WeatherReadings.wind_direction",
+             "WeatherReadings.rain"]
+>
+```
+
+Table:
+
+- `weather_stations_etherip`
+
+Columns:
+
+- `timestamp`
+- `station_id` (it comes from the constant or PLC tag)
+- `weatherreadings_temperature`
+- `weatherreadings_humidity`
+- `weatherreadings_pressure`
+- `weatherreadings_wind_speed`
+- `weatherreadings_wind_direction`
+- `weatherreadings_rain`
+
+### Example 2 - station_id passed as a constant
+
+The same policy, with `auto_uns = true` and a `uns_prefix` for each station. The policy has `group_by_attributes = ["station_id"]`, so the `where` on each UNS object is built from the row values, including the constant:
+
+```anylog
+<run plc client where
+    name = eip_ws001_uns and
+    type = etherip and
+    url = 192.168.1.101:44818 and
+    frequency = 2 and
+    dbms = env_sensor and
+    policy = [policy id] and
+    auto_uns = true and
+    uns_prefix = etherip_weather/WS-001 and
+    master_node = 192.168.1.62:32148 and
+    constants = {"station_id":"WS-001"} and
+    nodes = ["WeatherReadings.temperature",
+             "WeatherReadings.humidity",
+             "WeatherReadings.pressure",
+             "WeatherReadings.wind_speed",
+             "WeatherReadings.wind_direction",
+             "WeatherReadings.rain"]
+>
+```
+
+```anylog
+<run plc client where
+    name = eip_ws002_uns and
+    type = etherip and
+    url = 192.168.1.102:44818 and
+    frequency = 2 and
+    dbms = env_sensor and
+    policy = [policy id] and
+    auto_uns = true and
+    uns_prefix = etherip_weather/WS-002 and
+    master_node = 192.168.1.62:32148 and
+    constants = {"station_id":"WS-002"} and
+    nodes = ["WeatherReadings.temperature",
+             "WeatherReadings.humidity",
+             "WeatherReadings.pressure",
+             "WeatherReadings.wind_speed",
+             "WeatherReadings.wind_direction",
+             "WeatherReadings.rain"]
+>
+```
+
+UNS tree:
+
+```text
+etherip_weather
+     |____ WS-001
+            |___ weatherreadings
+                          |____ temperature
+                          |____ humidity
+                          |____ pressure
+                          |____ wind_speed
+                          |____ wind_direction
+                          |____ rain
+     |____ WS-002
+            |___ weatherreadings
+                          |____ temperature
+                          |____ humidity
+                          |____ pressure
+                          |____ wind_speed
+                          |____ wind_direction
+                          |____ rain
+```
+
+A UNS entry and its object for the `WeatherReadings.temperature` leaf of station `WS-001`. The `where` is built from the row values of `group_by_attributes`, so it holds the constant `station_id`. The constant is also a key on the object. The `object_id`, `parent`, `id`, `date`, and `ledger` fields are not shown.
+
+```json
+{
+  "uns": {
+    "name": "temperature",
+    "namespace": "etherip_weather/WS-001/weatherreadings/temperature"
+  },
+  "object": {
+    "station_id": "WS-001",
+    "name": "weatherreadings_temperature",
+    "etherip": {
+      "node_sid": "WeatherReadings.temperature"
+    },
+    "column": "weatherreadings_temperature",
+    "dbms": "env_sensor",
+    "table": "weather_stations_etherip",
+    "where": "station_id = 'WS-001'"
   }
 }
 ```
