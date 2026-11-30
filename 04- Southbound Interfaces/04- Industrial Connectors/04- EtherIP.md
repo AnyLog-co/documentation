@@ -1039,7 +1039,7 @@ Run the client with the policy id. The command has no `table`, because the polic
 The table `eip_direct` gets one row per read. Its columns are:
 
 - `timestamp`
-- `monitor_id`
+- `monitor_id` (it comes from the constant)
 - `bf1_running`
 - `bf1_outputfreq`
 - `bf2_commsstatus`
