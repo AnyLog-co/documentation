@@ -1,6 +1,6 @@
 ---
 title: "MQTT Message Broker"
-description: Configure AnyLog for MQTT ingestion, including external brokers, AnyLog as the broker, dynamic UNS policies, table naming, TLS, MQTT over WebSocket (WS/WSS), debugging, and worked use cases.
+description: Configure AnyLog for MQTT ingestion, including external brokers, AnyLog as the broker, auto UNS policies, table_per_value and generated_tables, table naming, TLS, MQTT over WebSocket (WS/WSS), debugging, and worked use cases.
 layout: page
 source_path: "background processes.md#message-broker"
 ---
@@ -27,6 +27,7 @@ source_path: "background processes.md#message-broker"
    leading `3`, but I'm not certain enough to silently "fix" a working example.
 | 2026-08-13 | Roy Shadmon | New descriptions on how to use MQTT in AnyLog and separating Kafka to a different page. | 
 | 2026-09-10 | Massimiliano Pinto | Added MQTT over WebSocket (WS/WSS): `transport`, `ws_path`, `tls`, `tls_insecure`; subscribe and publish examples; EMQX lab setup. Placed section after MQTT over TLS and mTLS. |
+| 2026-11-30 | Massimiliano Pinto | New commands and UNS examples. |
 --->
 
 ## Overview
@@ -35,7 +36,7 @@ MQTT is useful when devices, gateways, and applications need to publish telemetr
 publish/subscribe protocol. AnyLog handles MQTT with two cooperating services:
 
 * **Message broker**: receives MQTT messages from publishers. This can be an external broker such as Mosquitto,
-  HiveMQ, CloudMQTT, or AnyLog's built-in broker.
+HiveMQ, CloudMQTT, or AnyLog's built-in broker.
 * **Message client**: subscribes to MQTT topics and maps matching messages into AnyLog tables and UNS policies.
 
 Even when AnyLog is the broker, the `AnyLog Message Client` is still required. The broker accepts the MQTT packet;
@@ -69,24 +70,24 @@ as a subscriber to the external broker and the same single logical system view i
 Use this page as a configuration reference and jump to the section that matches the task:
 
 * [Enable AnyLog as an MQTT Broker](#enable-anylog-as-an-mqtt-broker): start the built-in broker, review broker
-  options, and validate that the MQTT port is active.
+options, and validate that the MQTT port is active.
 * [Run an MQTT Message Client](#run-an-mqtt-message-client): subscribe to MQTT topics and define the connection,
-  client, and topic options that map messages into AnyLog.
+client, and topic options that map messages into AnyLog.
 * [Topic matching and table naming](#topic-matching-and-table-naming): understand MQTT case sensitivity, AnyLog
-  name normalization, generated table precedence, and possible case-only table collisions.
+name normalization, generated table precedence, and possible case-only table collisions.
 * [Mapping JSON Payloads](#mapping-json-payloads): use `bring` expressions and explicit column mappings when
-  dynamic table generation is not used.
-* [Dynamic UNS Policies](#dynamic-uns-policies): generate tables and UNS policies automatically from matching
-  topics and JSON payloads.
+auto UNS table generation is not used.
+* [Auto UNS Policies](#auto-uns-policies): generate tables and UNS policies automatically from matching
+topics and JSON payloads, including `table_per_value`, `generated_tables`, `uns_objects`, and `uns_column`.
 * [Registering a Mapping Policy](#registering-a-mapping-policy): store reusable mappings on the blockchain and
-  reference them from message-client subscriptions.
+reference them from message-client subscriptions.
 * [Publishing MQTT Data](#publishing-mqtt-data): publish test messages from AnyLog or Mosquitto.
 * [MQTT over TLS and mTLS](#mqtt-over-tls-and-mtls): configure certificate-based broker security.
 * [MQTT over WebSocket (WS/WSS)](#mqtt-over-websocket-wswss): subscribe and publish over WS/WSS to an external broker (for example EMQX).
 * [Debugging and Validation](#debugging-and-validation): inspect clients, broker activity, streaming status,
-  generated tables, and ingestion errors.
+generated tables, and ingestion errors.
 * [Example Use Cases](#example-use-cases): walk through multi-operator ingestion, `table_prefix`,
-  `table_name_as_topic`, schema-change behavior, case-sensitive topics, and AnyLog as the broker.
+`table_name_as_topic`, schema-change behavior, case-sensitive topics, and AnyLog as the broker.
 
 ## Enable AnyLog as an MQTT Broker
 
@@ -116,6 +117,7 @@ Use this command when publishers should connect directly to the AnyLog node:
 | `allowed_users` | Optional list of permitted client certificate CN values. |
 
 ### Example: starting an AnyLog MQTT broker
+
 ```anylog
 <run message broker where
     external_ip = 192.168.0.138 and external_port = 2001 and
@@ -133,14 +135,18 @@ TCP      |192.168.0.138:32148|192.168.0.138:32148|192.168.0.138:32148|
 REST     |192.168.0.138:32149|192.168.0.138:32149|0.0.0.0:32149      |
 Messaging|192.168.0.138:2001 |192.168.0.138:2001 |192.168.0.138:2001 |
 ```
+
 You will see broker and topic information once you assign a Message Client
+
 ```anylog
 AL operator1 > get msg broker
      Broker Topic    Client ID Messages Success Failure
      ------|--------|---------|--------|-------|-------|
      local |broker/#|        1|       0|      0|      0|
 ```
+
 You will MQTT stats after the first publish
+
 ```anylog
 AL operator1 > get local broker
 Message Broker Stat
@@ -189,7 +195,7 @@ A single `run msg client` command can include multiple `topic = (...)` blocks.
 | `project_id` | Broker/project identifier for brokers that require it. |
 | `location` | Name identifying the broker/service location. |
 | `private_key` | Private key used by broker integrations that require key-based authentication. |
-| `master_node` | Master node TCP address used when `dynamic = true` creates UNS policies. |
+| `master_node` | Master node TCP address used when `auto_uns = true` creates UNS policies. |
 
 ### Client options
 
@@ -210,11 +216,15 @@ A single `run msg client` command can include multiple `topic = (...)` blocks.
 | `name` | MQTT topic subscription. `#` subscribes to all topics. A suffix such as `A/#` dynamically matches child topics under `A/`. |
 | `qos` | Per-topic QoS override. |
 | `dbms` | Logical AnyLog database name, or a `bring` command that extracts it from the message. |
-| `table` | Explicit table name, or a `bring` command that extracts it from the message. In `dynamic = true`, omit this when AnyLog should derive table names from topics. |
-| `table_prefix` | In `dynamic = true`, when `table` is omitted, writes to `{table_prefix}_{last_topic_segment}`. Ignored when `table` is set or `table_name_as_topic = true`. |
+| `table` | Explicit table name, or a `bring` command that extracts it from the message. In `auto_uns = true`, omit this when AnyLog should derive table names from topics. Ignored when the policy names a table (see [Auto UNS Policies](#auto-uns-policies)). |
+| `table_prefix` | In `auto_uns = true`, when `table` is omitted, writes to `{table_prefix}_{last_topic_segment}`. Ignored when `table` is set or `table_name_as_topic = true`. |
 | `table_name_as_topic` | `true` derives the table from the full topic path. For example, `C/A/data` becomes `c_a_data`. Ignores `table` and `table_prefix`. |
-| `column.[name].[type]` | Explicit column mapping paired with a `bring` command. Used when `dynamic` is omitted or `false`. |
-| `dynamic` | `true` auto-generates tables and UNS policies from the topic and JSON payload. |
+| `column.[name].[type]` | Explicit column mapping paired with a `bring` command. Used when `auto_uns` is omitted or `false`. |
+| `auto_uns` | `true` auto-generates tables and UNS policies from the topic and JSON payload. Replaces the `dynamic` option. `table_per_value` and `generated_tables` require it. |
+| `table_per_value` | `true` splits a single topic that carries all the data into different tables, one per key of the message, each with its own UNS leaf. Requires `auto_uns = true`. |
+| `generated_tables` | `(a + b, c + d)` groups message keys so that each group is one table. Keys in no group get their own table. Used with `table_per_value = true`. |
+| `uns_objects` | `(name, name)` lists the UNS leaves to create under the topic. In case of a single topic that allows the creation of different UNS leaves. Only the listed names become objects. |
+| `uns_column` | Column name stored on each leaf object (`column = <name>`). Example: the row has a generic column `value`, so `uns_column = value` stores `column = value` on each leaf. |
 | `policy` | Reusable mapping policy previously inserted into the blockchain. Replaces inline `dbms`, `table`, and `column...` mappings. |
 
 ## Topic matching and table naming
@@ -273,18 +283,22 @@ For the topic `Plant/CX1/Motor1`, table naming precedence is:
 | `table_name_as_topic = true`            | `plant_cx1_motor1` |
 | `table = some_table`                    | `some_table`       |
 | `table_prefix = prefix1` and no `table` | `prefix1_motor1`   |
-| `dynamic = true` with no table settings | `motor1`           |
+| `auto_uns = true` with no table settings | `motor1`           |
 
 ### Example Message Client Commands
+
 Say you want to subscribe to the topic `data/#`, and publish data like:
+
 ```bash
 mosquitto_pub \
   -p 2001 \
   -h 192.168.0.138 \
   -t data/my_data \
   -m '{"Broker":"A","value":50.7, "temp": 12.2}'
- ```
+```
+
 Data will be written to `dbms=mydb` and `table_name = data_my_data`
+
 ```anylog
 <run msg client where
 	broker = 192.168.0.138 and port = 2001 and
@@ -292,11 +306,13 @@ Data will be written to `dbms=mydb` and `table_name = data_my_data`
 	topic = (
 		name = "data/#" and
 		dbms = mydb and
-		dynamic = true and
+		auto_uns = true and
 		table_name_as_topic = true
 	)>
 ```
+
 Data will be written to `dbms=mydb` and `table_name = my_prefix_my_data`:
+
 ```anylog
 <run msg client where
 	broker = 192.168.0.138 and port = 1884 and
@@ -304,11 +320,13 @@ Data will be written to `dbms=mydb` and `table_name = my_prefix_my_data`:
 	topic = (
 		name = "data/#" and
 		dbms = mydb and
-		dynamic = true and
+		auto_uns = true and
 		table_prefix = my_prefix
 	)>
 ```
+
 Data will be written to `dbms=mydb` and `table_name = my_data`:
+
 ```anylog
 <run msg client where
 	broker = 192.168.0.138 and port = 1884 and
@@ -316,10 +334,12 @@ Data will be written to `dbms=mydb` and `table_name = my_data`:
 	topic = (
 		name = "data/#" and
 		dbms = mydb and
-		dynamic = true
+		auto_uns = true
 	)>
 ```
+
 Data will be written to `dbms=mydb` and `table_name = my_new_table`:
+
 ```anylog
 <run msg client where
 	broker = 192.168.0.138 and port = 1884 and
@@ -328,10 +348,12 @@ Data will be written to `dbms=mydb` and `table_name = my_new_table`:
 		name = "data/#" and
 		table = my_new_table
 		dbms = mydb and
-		dynamic = true
+		auto_uns = true
 	)>
 ```
+
 Data will be written to `dbms=mydb` and `table_name = my_new_table` (table overwrites prefix):
+
 ```anylog
 <run msg client where
 	broker = 192.168.0.138 and port = 1884 and
@@ -341,7 +363,7 @@ Data will be written to `dbms=mydb` and `table_name = my_new_table` (table overw
 		table = my_new_table and
 		table_prefix = my_prefix and
 		dbms = mydb and
-		dynamic = true
+		auto_uns = true
 	)>
 ```
 
@@ -355,7 +377,7 @@ Data will be written to `dbms=mydb` and `table_name = my_new_table` (table overw
 
 ## Mapping JSON Payloads
 
-When `dynamic = false` or omitted, define the table and each column explicitly:
+When `auto_uns = false` or omitted, define the table and each column explicitly:
 
 ```anylog
 <run msg client where broker = local and topic = (
@@ -382,9 +404,10 @@ If a `bring` expression is allowed to be missing, set `optional = true`:
 column.info = (type = str and value = "bring [info]" and optional = true)
 ```
 
-## Dynamic UNS Policies
+## Auto UNS Policies
 
-Set `dynamic = true` when AnyLog should infer schema and generate UNS policies from matching MQTT topics.
+Set `auto_uns = true` when AnyLog should infer schema and generate UNS policies from matching MQTT topics.
+`auto_uns` is the option that was previously named `dynamic`.
 
 ```anylog
 <run msg client where
@@ -393,23 +416,548 @@ Set `dynamic = true` when AnyLog should infer schema and generate UNS policies f
     topic = (
         name = "Plant/#" and
         dbms = new_company and
-        dynamic = true and
+        auto_uns = true and
         table_name_as_topic = true
     )>
 ```
 
-Dynamic mode behavior:
+Auto UNS mode behavior:
 
 * JSON object attributes become columns.
 * The initial table schema controls later inserts. If a later message includes a new field that is not in the
-  table, the existing columns can still insert while the new field is ignored.
+table, the existing columns can still insert while the new field is ignored.
 * UNS policies are generated from matched topics. If the topic configuration is too broad or the table naming mode
-  is not what was intended, policies can be created for topic paths that do not successfully insert data.
+is not what was intended, policies can be created for topic paths that do not successfully insert data.
 * Run the UNS streamer so generated UNS metadata is written regularly.
 
 ```anylog
 run uns streamer
 run uns streamer where frequency = 3
+```
+
+### Rules for table names and policies
+
+* `table_per_value` and `generated_tables` require `auto_uns = true`.
+* When the policy names a table (`"table": "<name>"`), that table is used and a `table` set on the topic is ignored. To use the topic `table`, the policy `table` must be `""`.
+* A generated table name uses the topic `table` as its base when one is set (see [Table names](#table-names)).
+
+The examples in this section use the policy `weather-full`. Its `table` is empty, so the topic sets the table. Register it as shown in [Registering a Mapping Policy](#registering-a-mapping-policy).
+
+```json
+{
+  "mapping": {
+    "id": "weather-full",
+    "dbms": "env_sensor",
+    "table": "",
+    "group_by_attributes": ["station_id"],
+    "readings": "",
+    "schema": {
+      "timestamp": {"type": "timestamp", "default": "now()", "bring": "[ts]"},
+      "station_id": {"type": "string", "default": null, "bring": "[station_id]"},
+      "location": {"type": "string", "default": null, "bring": "[location]"},
+      "source": {"type": "string", "default": null, "bring": "[source]"},
+      "temperature": {"type": "float", "default": null, "bring": "[temperature]"},
+      "temperature_unit": {"type": "string", "default": null, "bring": "[temperature_unit]"},
+      "humidity": {"type": "float", "default": null, "bring": "[humidity]"},
+      "humidity_unit": {"type": "string", "default": null, "bring": "[humidity_unit]"},
+      "pressure": {"type": "float", "default": null, "bring": "[pressure]"},
+      "pressure_unit": {"type": "string", "default": null, "bring": "[pressure_unit]"},
+      "wind_speed": {"type": "float", "default": null, "bring": "[wind_speed]"},
+      "wind_speed_unit": {"type": "string", "default": null, "bring": "[wind_speed_unit]"},
+      "wind_direction": {"type": "float", "default": null, "bring": "[wind_direction]"},
+      "wind_direction_unit": {"type": "string", "default": null, "bring": "[wind_direction_unit]"},
+      "rain": {"type": "float", "default": null, "bring": "[rain]"},
+      "rain_unit": {"type": "string", "default": null, "bring": "[rain_unit]"}
+    },
+    "ledger": "global"
+  }
+}
+```
+
+### One table per key (`table_per_value`)
+
+Use `table_per_value = true` when a topic carries all the data and you want to split it into different tables. It creates one table for each key in the message. Each table holds that key and `timestamp`, and its UNS leaf is named after the key. Keys that are not measurements are included too, so `station_id` and `location` also get tables.
+
+`table_per_value` is usually not required if you register each measurement to a different topic.
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    topic = (
+        name = "ws/WS-841/weather" and
+        policy = weather-full and
+        auto_uns = true and
+        dbms = env_sensor and
+        table_per_value = true
+    )>
+```
+
+Publish to `ws/WS-841/weather`:
+
+```json
+{"station_id": "WS-841", "location": "Fresno, CA", "temperature": 68.0, "temperature_unit": "F", "humidity": 45.0, "humidity_unit": "%", "pressure": 1009.0, "wind_speed": 5.5, "wind_speed_unit": "mph"}
+```
+
+This creates nine tables, one per key.
+
+**Tables:**
+
+* `station_id_1`
+* `location_1`
+* `temperature_61`
+* `temperature_unit_1`
+* `humidity_25`
+* `humidity_unit_1`
+* `pressure_23`
+* `wind_speed_9`
+* `wind_speed_unit_2`
+
+**Columns:**
+
+* `station_id_1`: `station_id`
+* `location_1`: `location`
+* `temperature_61`: `temperature`
+* `temperature_unit_1`: `temperature_unit`
+* `humidity_25`: `humidity`
+* `humidity_unit_1`: `humidity_unit`
+* `pressure_23`: `pressure`
+* `wind_speed_9`: `wind_speed`
+* `wind_speed_unit_2`: `wind_speed_unit`
+
+Each table also has `timestamp`, `row_id`, `insert_timestamp`, `tsd_name`, and `tsd_id`. The counter at the end of each table name is assigned by AnyLog and differs between runs.
+
+**UNS tree:**
+
+```text
+ws
+└── ws_841
+    └── weather
+        ├── station_id
+        ├── location
+        ├── temperature
+        ├── temperature_unit
+        ├── humidity
+        ├── humidity_unit
+        ├── pressure
+        ├── wind_speed
+        └── wind_speed_unit
+```
+
+**Two UNS object examples** (`ws/ws_841/weather/temperature` and `ws/ws_841/weather/humidity`):
+
+```json
+{
+  "uns": {
+    "name": "temperature",
+    "namespace": "ws/ws_841/weather/temperature",
+    "parent": "b61e3d0a9f42c875e0d3a1b8c6f2e904",
+    "object_id": "6f0a3c9e1d5b72a8e4c0f1d9b3a6e582",
+    "id": "d9e2b71f4a0c83e5b6d1f0a7c2e94b38",
+    "date": "2026-11-30T11:46:12.407315Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "temperature",
+    "description": "object for MQTT ws/ws_841/weather/temperature",
+    "dbms": "env_sensor",
+    "table": "temperature_61",
+    "column": "temperature",
+    "where": "station_id = 'WS-841'",
+    "id": "6f0a3c9e1d5b72a8e4c0f1d9b3a6e582",
+    "date": "2026-11-30T11:46:12.391628Z",
+    "ledger": "global"
+  }
+}
+```
+
+```json
+{
+  "uns": {
+    "name": "humidity",
+    "namespace": "ws/ws_841/weather/humidity",
+    "parent": "b61e3d0a9f42c875e0d3a1b8c6f2e904",
+    "object_id": "2e8c5a0f7d1b93e6c4a0d8f2b5e7c106",
+    "id": "a4f6d0c2e9b15873f0d6a2c8e1b4f759",
+    "date": "2026-11-30T11:46:12.426870Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "humidity",
+    "description": "object for MQTT ws/ws_841/weather/humidity",
+    "dbms": "env_sensor",
+    "table": "humidity_25",
+    "column": "humidity",
+    "where": "station_id = 'WS-841'",
+    "id": "2e8c5a0f7d1b93e6c4a0d8f2b5e7c106",
+    "date": "2026-11-30T11:46:12.412094Z",
+    "ledger": "global"
+  }
+}
+```
+
+### Group keys into shared tables (`generated_tables`)
+
+`generated_tables` lists groups of keys. Each group is one table, and the first key in a group names the table and its UNS leaf. Every key in a group is stored in that table and does not get a table or leaf of its own. A key that is in no group gets its own table, so `table_per_value = true` without `generated_tables` gives one table per key.
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    topic = (
+        name = "ws/WS-852/weather" and
+        policy = weather-full and
+        auto_uns = true and
+        dbms = env_sensor and
+        table_per_value = true and
+        generated_tables = (
+            temperature + temperature_unit + station_id + location,
+            humidity + humidity_unit + station_id + location,
+            pressure + station_id + location,
+            wind_speed + wind_speed_unit + station_id + location
+        )
+    )>
+```
+
+Publish to `ws/WS-852/weather`:
+
+```json
+{"station_id": "WS-852", "location": "Fresno, CA", "temperature": 68.0, "temperature_unit": "F", "humidity": 45.0, "humidity_unit": "%", "pressure": 1009.0, "wind_speed": 5.5, "wind_speed_unit": "mph"}
+```
+
+This creates four tables, one per group:
+
+**Tables:**
+
+* `temperature_group_62`
+* `humidity_group_26`
+* `pressure_group_24`
+* `wind_speed_group_10`
+
+**Columns:**
+
+* `temperature_group_62`: `timestamp`, `temperature`, `temperature_unit`, `station_id`, `location`
+* `humidity_group_26`: `timestamp`, `humidity`, `humidity_unit`, `station_id`, `location`
+* `pressure_group_24`: `timestamp`, `pressure`, `station_id`, `location`
+* `wind_speed_group_10`: `timestamp`, `wind_speed`, `wind_speed_unit`, `station_id`, `location`
+
+**UNS tree:**
+
+```text
+ws
+└── ws_852
+    └── weather
+        ├── temperature
+        ├── humidity
+        ├── pressure
+        └── wind_speed
+```
+
+`station_id`, `location`, and the unit keys do not get a UNS leaf of their own. Every key in a group is stored in that table. The first item in each group is the table.
+
+**Two UNS object examples** (`ws/ws_852/weather/temperature` and `ws/ws_852/weather/humidity`):
+
+```json
+{
+  "uns": {
+    "name": "temperature",
+    "namespace": "ws/ws_852/weather/temperature",
+    "parent": "9d4a0e6c71b3f25e8a0c4d7b1e6f3a92",
+    "object_id": "3b8e5a1d9f07c24e6d0b2a8f5c9e1d74",
+    "id": "e72c0f4a8b1d69e35a0f7c2d4b8e6a19",
+    "date": "2026-11-30T11:31:45.614208Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "temperature",
+    "description": "object for MQTT ws/ws_852/weather/temperature",
+    "dbms": "env_sensor",
+    "table": "temperature_group_62",
+    "column": "temperature",
+    "where": "station_id = 'WS-852'",
+    "id": "3b8e5a1d9f07c24e6d0b2a8f5c9e1d74",
+    "date": "2026-11-30T11:31:45.598733Z",
+    "ledger": "global"
+  }
+}
+```
+
+```json
+{
+  "uns": {
+    "name": "humidity",
+    "namespace": "ws/ws_852/weather/humidity",
+    "parent": "9d4a0e6c71b3f25e8a0c4d7b1e6f3a92",
+    "object_id": "c05f9d2b7e18a436d1e4b0c9a7f3d285",
+    "id": "7a1d8e3c5f0b92d64e8a1c7f0b3d5e21",
+    "date": "2026-11-30T11:31:45.631576Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "humidity",
+    "description": "object for MQTT ws/ws_852/weather/humidity",
+    "dbms": "env_sensor",
+    "table": "humidity_group_26",
+    "column": "humidity",
+    "where": "station_id = 'WS-852'",
+    "id": "c05f9d2b7e18a436d1e4b0c9a7f3d285",
+    "date": "2026-11-30T11:31:45.620397Z",
+    "ledger": "global"
+  }
+}
+```
+
+### Table names
+
+The table name depends on whether the topic sets `table` and whether `generated_tables` is used:
+
+| Topic settings | Table name | Example |
+| --- | --- | --- |
+| `table_per_value`, no `table` | `{key}_{counter}` | `temperature_61` |
+| `table_per_value`, `table = my_table` | `{table}_{key}` | `my_table_temperature` |
+| `generated_tables`, no `table` | `{first key}_group_{counter}` | `temperature_group_62` |
+| `generated_tables`, `table = my_table` | `{table}_group_{first key}` | `my_table_group_temperature` |
+
+For `{table}_group_{first key}`, each group gets one table named after its first key.
+
+Example with `table = my_table` and `table_per_value = true`, no `generated_tables`: the nine tables from the first example are named `my_table_station_id`, `my_table_location`, `my_table_temperature`, and so on, one per key.
+
+### Create UNS objects for chosen leaves (`uns_objects`)
+
+In case of a single topic that allows the creation of different UNS leaves, `uns_objects = (humidity, pressure)` lists the leaves to create under the topic. Only the listed names become UNS objects, even when the message has other keys. Each object uses the topic table. Its `where` comes from `group_by_attributes` in the policy, which is `station_id` for `weather-full`. Unit keys stay as columns in the row.
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    topic = (
+        name = "ws/WS-001/weather" and
+        policy = weather-full and
+        auto_uns = true and
+        dbms = env_sensor and
+        table = mqtt_weather_stations and
+        uns_objects = (humidity, pressure)
+    )>
+```
+
+Publish to `ws/WS-001/weather`:
+
+```json
+{"station_id": "WS-001", "location": "Sacramento, CA", "lat": 38.5816, "lon": -121.4944, "temp_f": 71.2, "temp_swing": 9.5, "humidity": 52.0, "humidity_unit": "%", "pressure": 1013.4, "pressure_unit": "hPa"}
+```
+
+`lat`, `lon`, `temp_f`, and `temp_swing` are not in the schema, so they are not stored.
+
+**Tables:**
+
+* `mqtt_weather_stations` (used by both leaves)
+
+**Columns:**
+
+* `humidity` (leaf `ws/ws_001/weather/humidity`)
+* `pressure` (leaf `ws/ws_001/weather/pressure`)
+* `humidity_unit`
+* `pressure_unit`
+* `location`
+* `station_id`
+* `timestamp`
+* `row_id`
+* `insert_timestamp`
+* `tsd_name`
+* `tsd_id`
+
+**UNS tree:**
+
+```text
+ws
+└── ws_001
+    └── weather
+        ├── humidity
+        └── pressure
+```
+
+The parent objects have no table. Each leaf's `column` is its name because `humidity` and `pressure` are columns in the schema. Both leaves share the table `mqtt_weather_stations` and use different columns. The UNS tree is similar to publishing to multiple topics, each with a different payload.
+
+**Two UNS object examples** (`ws/ws_001/weather/humidity` and `ws/ws_001/weather/pressure`):
+
+```json
+{
+  "uns": {
+    "name": "humidity",
+    "namespace": "ws/ws_001/weather/humidity",
+    "parent": "4c9a7e21d05b83f6a1e27c0d9b5f8a34",
+    "object_id": "e1b7d03c9a58f46d2c0e8b71a3f95d60",
+    "id": "a27f9c4e10d6b3852f0ea7c19d4b6e83",
+    "date": "2026-11-30T11:20:14.906312Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "humidity",
+    "description": "object for MQTT ws/ws_001/weather/humidity",
+    "dbms": "env_sensor",
+    "table": "mqtt_weather_stations",
+    "column": "humidity",
+    "where": "station_id = 'WS-001'",
+    "id": "e1b7d03c9a58f46d2c0e8b71a3f95d60",
+    "date": "2026-11-30T11:20:14.889541Z",
+    "ledger": "global"
+  }
+}
+```
+
+```json
+{
+  "uns": {
+    "name": "pressure",
+    "namespace": "ws/ws_001/weather/pressure",
+    "parent": "4c9a7e21d05b83f6a1e27c0d9b5f8a34",
+    "object_id": "0f6c2a94e7b1d58c3a9e06f2d4b78c1e",
+    "id": "d58b1e7f3a0c94e62b7d1f0a85c3e926",
+    "date": "2026-11-30T11:20:14.931875Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "pressure",
+    "description": "object for MQTT ws/ws_001/weather/pressure",
+    "dbms": "env_sensor",
+    "table": "mqtt_weather_stations",
+    "column": "pressure",
+    "where": "station_id = 'WS-001'",
+    "id": "0f6c2a94e7b1d58c3a9e06f2d4b78c1e",
+    "date": "2026-11-30T11:20:14.915204Z",
+    "ledger": "global"
+  }
+}
+```
+
+### Set a column on each leaf (`uns_column`)
+
+`uns_column = value` stores `column = value` on each leaf object.
+
+Example: the row has a generic column `value`, so each leaf stores `column = value`. This example uses a policy with `group_by_attributes = [station_id, unit]`, so each leaf's `where` includes `unit`.
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    topic = (
+        name = "ws/WS-001/#" and
+        policy = [policy id] and
+        auto_uns = true and
+        dbms = env_sensor and
+        uns_column = value
+    )>
+```
+
+Publish one message to each of `ws/WS-001/temperature`, `humidity`, and `pressure`. The temperature message is:
+
+```json
+{"station_id": "WS-001", "location": "Fresno, CA", "ts": "2026-11-20T14:41:00Z", "value": 61.1, "unit": "degF", "source": "forecast"}
+```
+
+The humidity and pressure messages use the same keys with their own `value` and `unit`. The values are 40.1 `pct` and 1011.1 `hPa`.
+
+The resulting UNS objects, when the policy names the table `test_mqtt_stations` (so a `table` set on the topic would be ignored):
+
+**Tables:**
+
+* `test_mqtt_stations`
+
+**Columns:**
+
+* `value` (on each leaf)
+
+**UNS tree:**
+
+```text
+ws
+└── ws_001
+    ├── temperature
+    ├── humidity
+    └── pressure
+```
+
+The parent objects have no table.
+
+**Three UNS object examples** (`ws/ws_001/temperature`, `humidity`, and `pressure`):
+
+```json
+{
+  "uns": {
+    "name": "temperature",
+    "namespace": "ws/ws_001/temperature",
+    "parent": "7b3e0d9a52c1f84e6a09d3b7c2f15e48",
+    "object_id": "f4a81c27d0e95b36a2c7810e9d3f6a54",
+    "id": "2c9d6e0b8f15a347d1e0c92b6a7f8d31",
+    "date": "2026-11-30T11:24:02.518447Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "temperature",
+    "description": "object for MQTT ws/ws_001/temperature",
+    "dbms": "env_sensor",
+    "table": "test_mqtt_stations",
+    "column": "value",
+    "where": "station_id = 'WS-001' and unit = 'degF'",
+    "id": "f4a81c27d0e95b36a2c7810e9d3f6a54",
+    "date": "2026-11-30T11:24:02.501936Z",
+    "ledger": "global"
+  }
+}
+```
+
+```json
+{
+  "uns": {
+    "name": "humidity",
+    "namespace": "ws/ws_001/humidity",
+    "parent": "7b3e0d9a52c1f84e6a09d3b7c2f15e48",
+    "object_id": "a06d5f3e82b7c19d4e0a6f7b3c85d2e1",
+    "id": "e83b0c7a1d94f25e6b8c0a3d7f1e9b46",
+    "date": "2026-11-30T11:24:02.533290Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "humidity",
+    "description": "object for MQTT ws/ws_001/humidity",
+    "dbms": "env_sensor",
+    "table": "test_mqtt_stations",
+    "column": "value",
+    "where": "station_id = 'WS-001' and unit = 'pct'",
+    "id": "a06d5f3e82b7c19d4e0a6f7b3c85d2e1",
+    "date": "2026-11-30T11:24:02.520815Z",
+    "ledger": "global"
+  }
+}
+```
+
+```json
+{
+  "uns": {
+    "name": "pressure",
+    "namespace": "ws/ws_001/pressure",
+    "parent": "7b3e0d9a52c1f84e6a09d3b7c2f15e48",
+    "object_id": "5e2f9a0d36c4b81e7a3d5f9c0b2e6a17",
+    "id": "c1d7a4e09f6b32d58a0e1c7f4b9d3e62",
+    "date": "2026-11-30T11:24:02.547612Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "pressure",
+    "description": "object for MQTT ws/ws_001/pressure",
+    "dbms": "env_sensor",
+    "table": "test_mqtt_stations",
+    "column": "value",
+    "where": "station_id = 'WS-001' and unit = 'hPa'",
+    "id": "5e2f9a0d36c4b81e7a3d5f9c0b2e6a17",
+    "date": "2026-11-30T11:24:02.536104Z",
+    "ledger": "global"
+  }
+}
 ```
 
 ## Registering a Mapping Policy
@@ -546,7 +1094,7 @@ Topic mapping (`topic = (...)`) is unchanged from TCP MQTT.
 
 `ws_path` defaults to `/mqtt` and can be omitted when the broker uses that path.
 
-The same `transport` / `tls` / `tls_insecure` / `ws_path` options apply to **`mqtt publish`**.
+The same `transport` / `tls` / `tls_insecure` / `ws_path` options apply to `**mqtt publish**`.
 
 ### Subscribe — WS
 
@@ -634,7 +1182,7 @@ wss:default
 
 #### GUI access
 
-* URL: <a href="http://127.0.0.1:18083/" target="_blank">http://127.0.0.1:18083/</a>
+* URL: [http://127.0.0.1:18083/](http://127.0.0.1:18083/)
 * User: `admin`
 * Password: `public`
 
@@ -659,13 +1207,14 @@ Useful client settings:
 * `persist = true` writes incoming messages to files instead of processing them.
 * `log_error = true` writes failed messages to the error directory.
 * Subscribing to `#` captures all topics; matched subscriptions are processed and unmatched topics are flushed to
-  log files.
+log files.
 
 Terminate clients:
 
 ```anylog
 exit msg client [ID|all]
 ```
+
 Note you can find the ID of a message client using the `get msg clients` AnyLog CLI command.
 
 ## Example Use Cases
@@ -673,7 +1222,7 @@ Note you can find the ID of a message client using the `get msg clients` AnyLog 
 The following examples assume two operators subscribe to two MQTT broker ports on the same host. Run each
 `run msg client` command on the operator that should ingest from that broker port.
 
-### Case 1: two operators, default dynamic table names
+### Case 1: two operators, default generated table names
 
 Operator subscribed to broker port `1883`:
 
@@ -685,7 +1234,7 @@ Operator subscribed to broker port `1883`:
     topic = (
         name = "A/#" and
         dbms = mydb and
-        dynamic = true
+        auto_uns = true
     )>
 ```
 
@@ -698,7 +1247,7 @@ Operator subscribed to broker port `1884`:
     topic = (
         name = "A/#" and
         dbms = mydb and
-        dynamic = true
+        auto_uns = true
     )>
 ```
 
@@ -719,6 +1268,7 @@ mosquitto_pub \
 ```
 
 Both messages insert into `mydb.data`, which can be verified with AnyLog CLI command:
+
 ```anylog
 AL operator2 > get data nodes
 Company    DBMS Table       Cluster ID                       Cluster Status Node Name Member ID External IP/Port    Local IP/Port Main Node Status
@@ -728,6 +1278,7 @@ AnyLog Co.|mydb|data       |fed71895ee0161ffe92bb79f7e85791c|active        |oper
 ```
 
 This data hosted by two AnyLog operators on two physical machines or sites can then be queried:
+
 ```anylog
 AL operator2 > run client () sql mydb format=table and extend=(+ip, +node_name, @table_name) "select broker, value from data"
 ip            node_name table_name broker value
@@ -765,7 +1316,7 @@ before publishing. If nested paths should not be accepted, publish only to the i
     topic = (
         name = "B/#" and
         dbms = mydb and
-        dynamic = true and
+        auto_uns = true and
         table_prefix = PRE1
     )>
 
@@ -775,7 +1326,7 @@ before publishing. If nested paths should not be accepted, publish only to the i
     topic = (
         name = "B/#" and
         dbms = mydb and
-        dynamic = true and
+        auto_uns = true and
         table_prefix = PRE1
     )>
 ```
@@ -834,7 +1385,7 @@ new schema to a new topic/table.
     topic = (
         name = "C/#" and
         dbms = mydb and
-        dynamic = true and
+        auto_uns = true and
         table_name_as_topic = true
     )>
 
@@ -844,7 +1395,7 @@ new schema to a new topic/table.
     topic = (
         name = "C/#" and
         dbms = mydb and
-        dynamic = true and
+        auto_uns = true and
         table_name_as_topic = true
     )>
 ```
@@ -925,7 +1476,7 @@ Subscribe a message client to that broker:
     topic = (
         name = "broker/#" and
         dbms = mydb and
-        dynamic = true and
+        auto_uns = true and
         table_name_as_topic = true
     )>
 ```
@@ -950,3 +1501,329 @@ The message inserts into `mydb.broker_data`, with no external MQTT broker hop.
 * [Network Processing](./02-%20Network%20Processing.md)
 * [Using REST](./04-%20Using%20REST.md)
 * [Unified Namespace](../08-%20Blockchain%20&%20Metadata/04-%20Unified%20Namespace.md)
+
+## Multiple weather stations
+
+Each station publishes on its own topic path, so the topic keeps each station's UNS leaves apart. Every example except the last has `station_id` in the payload, and the `where` of each object uses it. The last example shows a payload without `station_id`.
+
+### Full payload on one topic per station
+
+Each station sends its full payload to `ws/<station>/weather`. Run one client per station. This command is for station `WS-852`:
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    topic = (
+        name = "ws/WS-852/weather" and
+        policy = weather-full and
+        auto_uns = true and
+        dbms = env_sensor and
+        table_per_value = true and
+        generated_tables = (
+            temperature + temperature_unit + station_id + location,
+            humidity + humidity_unit + station_id + location,
+            pressure + station_id + location,
+            wind_speed + wind_speed_unit + station_id + location
+        )
+    )>
+```
+
+Its UNS leaves are under `ws/ws_852/weather`, as in the [generated_tables](#group-keys-into-shared-tables-generated_tables) example. A second station, for example `ws/WS-853/weather`, gets its own leaves under `ws/ws_853/weather` and its own tables.
+
+### Generic payload on one topic per measurement
+
+Each station has one topic per measurement, and each message carries only that measurement.
+
+Client 1 running on Operator 1:
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    topic = (
+        name = "weather_stations/WS-001/weather/#" and
+        policy = weather-full and
+        auto_uns = true and
+        dbms = env_sensor and
+        table = mqtt_weather_stations
+    )>
+```
+
+Publish to `weather_stations/WS-001/weather/temperature`:
+
+```json
+{"ts": "2026-11-19T19:50:00.000000Z", "station_id": "WS-001", "location": "Fresno, CA", "source": "sensor", "temperature": 22.5, "temperature_unit": "C"}
+```
+
+Publish to `weather_stations/WS-001/weather/pressure`:
+
+```json
+{"ts": "2026-11-19T19:50:00.000000Z", "station_id": "WS-001", "location": "Fresno, CA", "source": "sensor", "pressure": 1009.0, "pressure_unit": "hPa"}
+```
+
+Client 2 running on Operator 2:
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    topic = (
+        name = "weather_stations/WS-002/weather/#" and
+        policy = weather-full and
+        auto_uns = true and
+        dbms = env_sensor and
+        table = mqtt_weather_stations
+    )>
+```
+
+Publish to `weather_stations/WS-002/weather/temperature`:
+
+```json
+{"ts": "2026-11-19T19:55:00.000000Z", "station_id": "WS-002", "location": "Nice, France", "source": "sensor", "temperature": 18.3, "temperature_unit": "C"}
+```
+
+Publish to `weather_stations/WS-002/weather/humidity`:
+
+```json
+{"ts": "2026-11-19T19:55:00.000000Z", "station_id": "WS-002", "location": "Nice, France", "source": "sensor", "humidity": 61.0, "humidity_unit": "%"}
+```
+
+**Tables:**
+
+* `mqtt_weather_stations` (stations `WS-001` and `WS-002`)
+
+**Columns:**
+
+* `timestamp`
+* `station_id`
+* `location`
+* `temperature`
+* `temperature_unit`
+* `humidity`
+* `humidity_unit`
+* `pressure`
+* `pressure_unit`
+* `row_id`
+* `insert_timestamp`
+* `tsd_name`
+* `tsd_id`
+
+**UNS tree:**
+
+```text
+weather_stations
+├── ws_001
+│   └── weather
+│       ├── temperature
+│       └── pressure
+└── ws_002
+    └── weather
+        ├── temperature
+        └── humidity
+```
+
+All leaves point at `mqtt_weather_stations`. The leaves under `ws_001` have `where = station_id = 'WS-001'`, and the leaves under `ws_002` have `where = station_id = 'WS-002'`.
+
+**One UNS object example** (`weather_stations/ws_001/weather/temperature`):
+
+```json
+{
+  "uns": {
+    "name": "temperature",
+    "namespace": "weather_stations/ws_001/weather/temperature",
+    "parent": "5c1e7a9d04b3f2e81a6d9c0b7f4e2a13",
+    "object_id": "9b47e2c1a86d0f53e4721bc9d0a63f18",
+    "id": "d3f08a6b2e91c75045af8e13b2c6d970",
+    "date": "2026-11-30T09:14:52.308417Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "temperature",
+    "description": "object for MQTT weather_stations/ws_001/weather/temperature",
+    "dbms": "env_sensor",
+    "table": "mqtt_weather_stations",
+    "column": "temperature",
+    "where": "station_id = 'WS-001'",
+    "id": "9b47e2c1a86d0f53e4721bc9d0a63f18",
+    "date": "2026-11-30T09:14:52.291036Z",
+    "ledger": "global"
+  }
+}
+```
+
+### One topic per measurement with value and unit
+
+Each measurement has its own topic, and every message uses the same keys: `value` holds the reading and `unit` says what it is. The topic leaf names the measurement. The policy groups by `station_id` and `unit`, so each leaf's `where` includes `unit`.
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    topic = (
+        name = "ws/WS-001/#" and
+        policy = [policy id] and
+        auto_uns = true and
+        dbms = env_sensor
+    )>
+```
+
+Publish to `ws/WS-001/temperature`:
+
+```json
+{"station_id": "WS-001", "location": "Fresno, CA", "ts": "2026-11-19T17:04:48Z", "value": 53.88, "unit": "degF", "source": "forecast"}
+```
+
+`ws/WS-001/humidity`, `ws/WS-001/pressure`, `ws/WS-001/wind_speed`, `ws/WS-001/wind_direction`, and `ws/WS-001/rain` use the same keys with their own `value` and `unit`.
+
+In the test run, the policy names its table `test_mqtt_stations`, so every leaf points at that table. Each row has `station_id`, `location`, `value`, `unit`, `source`, and `ts`.
+
+**Tables:**
+
+* `test_mqtt_stations`
+
+**Columns:**
+
+* `ts`
+* `station_id`
+* `location`
+* `value`
+* `unit`
+* `source`
+* `row_id`
+* `insert_timestamp`
+* `tsd_name`
+* `tsd_id`
+
+**UNS tree:**
+
+```text
+ws
+└── ws_001
+    ├── temperature
+    ├── humidity
+    ├── pressure
+    ├── wind_speed
+    ├── wind_direction
+    └── rain
+```
+
+**One UNS object example** (`ws/ws_001/temperature`):
+
+```json
+{
+  "uns": {
+    "name": "temperature",
+    "namespace": "ws/ws_001/temperature",
+    "parent": "a41f0c8e6d2b93571e0f4ba8c6d25e97",
+    "object_id": "3e8d1f5a0c97b24e6d10af3b8c5e7d92",
+    "id": "f06b9c2d7a14e83b5059cd1e2a8f47b6",
+    "date": "2026-11-30T09:21:03.774519Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "test_mqtt_stations",
+    "description": "object for MQTT ws/ws_001/temperature",
+    "dbms": "env_sensor",
+    "table": "test_mqtt_stations",
+    "where": "station_id = 'WS-001' and unit = 'degF'",
+    "id": "3e8d1f5a0c97b24e6d10af3b8c5e7d92",
+    "date": "2026-11-30T09:21:03.759882Z",
+    "ledger": "global"
+  }
+}
+```
+
+The `where` separates the leaves because `unit` is in the policy's `group_by_attributes`.
+
+### Without station_id in the payload
+
+If the payload has no `station_id`, the station is identified only by the topic path. To solve this, add the station ID to the command with `constants`, as shown [below](#solving-the-missing-station_id-with-constants).
+
+The published payload is:
+
+```json
+{"location": "Fresno, CA", "ts": "2026-11-19T17:04:48Z", "value": 53.88, "unit": "degF", "source": "forecast"}
+```
+
+#### Solving the missing `station_id` with constants
+
+Add `constants={"station_id" : "WS-001"}` to the command. The constant supplies `station_id` on every row stored by that client, so the payload does not need it. Each station needs its own client, with its own constant. This command is for station `WS-001`:
+
+```anylog
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    log = false and
+    constants={"station_id" : "WS-001"} and
+    topic = (
+        name = "ws/WS-001/weather/temperature" and
+        policy = [policy id] and
+        auto_uns = true and
+        dbms = env_sensor
+    )>
+```
+
+Publish to `ws/WS-001/weather/temperature`, without `station_id`:
+
+```json
+{"location": "Fresno, CA", "ts": "2026-11-19T17:04:48Z", "value": 53.88, "unit": "degF", "source": "forecast"}
+```
+
+**Tables:**
+
+* `test_mqtt_stations`
+
+**Columns:**
+
+* `ts`
+* `station_id` (from the constant)
+* `location`
+* `value`
+* `unit`
+* `source`
+* `row_id`
+* `insert_timestamp`
+* `tsd_name`
+* `tsd_id`
+
+**UNS tree:**
+
+```text
+ws
+└── ws_001
+    └── weather
+        └── temperature
+```
+
+The `where` includes `unit` because the policy groups by `station_id` and `unit`. The `station_id` part comes from the constant.
+
+**One UNS object example** (`ws/ws_001/weather/temperature`):
+
+```json
+{
+  "uns": {
+    "name": "temperature",
+    "namespace": "ws/ws_001/weather/temperature",
+    "parent": "18e4d0b7f9a36c25e0d8b14a7f6c9e53",
+    "object_id": "5a9e1c63f0d24b87e13a6c9d2f70b418",
+    "id": "b8e4f27d1c06a93e5f2d80c7a4b16e9d",
+    "date": "2026-11-30T10:04:17.482913Z",
+    "ledger": "global"
+  },
+  "object": {
+    "name": "test_mqtt_stations",
+    "description": "object for MQTT ws/ws_001/weather/temperature",
+    "dbms": "env_sensor",
+    "table": "test_mqtt_stations",
+    "where": "station_id = 'WS-001' and unit = 'degF'",
+    "id": "5a9e1c63f0d24b87e13a6c9d2f70b418",
+    "date": "2026-11-30T10:04:17.466350Z",
+    "ledger": "global"
+  }
+}
+```
