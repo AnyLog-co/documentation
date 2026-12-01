@@ -584,7 +584,7 @@ Physical memory information in JSON format can be retrieved using:
 get node resources where format = json
 ```
 
-## Get disk
+## Get disk info
 
 The `get disk` command provides information about the filesystem
 associated with a specified path.
