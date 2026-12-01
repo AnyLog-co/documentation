@@ -438,7 +438,7 @@ run uns streamer where frequency = 3
 
 * `table_per_value` and `generated_tables` require `auto_uns = true`.
 * When the policy names a table (`"table": "<name>"`), that table is used and a `table` set on the topic is ignored. To use the topic `table`, the policy `table` must be `""`.
-* A generated table name uses the topic `table` as its base when one is set (see [Table names for `table_per_value` and `generated_tables`](#table-names-for-table_per_value-and-generated_tables)).
+* A generated table name uses the topic `table` as its base when one is set. Otherwise it starts with the topic `table_prefix`, or with the topic leaf when there is no prefix (see [Table names for `table_per_value` and `generated_tables`](#table-names-for-table_per_value-and-generated_tables)).
 
 The examples in this section use the policy `weather-full`. Its `table` is empty, so the topic sets the table. Register it as shown in [Registering a Mapping Policy](#registering-a-mapping-policy).
 
@@ -501,27 +501,27 @@ This creates nine tables, one per key.
 
 **Tables:**
 
-* `station_id_1`
-* `location_1`
-* `temperature_61`
-* `temperature_unit_1`
-* `humidity_25`
-* `humidity_unit_1`
-* `pressure_23`
-* `wind_speed_9`
-* `wind_speed_unit_2`
+* `weather_station_id_1`
+* `weather_location_1`
+* `weather_temperature_61`
+* `weather_temperature_unit_1`
+* `weather_humidity_25`
+* `weather_humidity_unit_1`
+* `weather_pressure_23`
+* `weather_wind_speed_9`
+* `weather_wind_speed_unit_2`
 
 **Columns:**
 
-* `station_id_1`: `station_id`
-* `location_1`: `location`
-* `temperature_61`: `temperature`
-* `temperature_unit_1`: `temperature_unit`
-* `humidity_25`: `humidity`
-* `humidity_unit_1`: `humidity_unit`
-* `pressure_23`: `pressure`
-* `wind_speed_9`: `wind_speed`
-* `wind_speed_unit_2`: `wind_speed_unit`
+* `weather_station_id_1`: `station_id`
+* `weather_location_1`: `location`
+* `weather_temperature_61`: `temperature`
+* `weather_temperature_unit_1`: `temperature_unit`
+* `weather_humidity_25`: `humidity`
+* `weather_humidity_unit_1`: `humidity_unit`
+* `weather_pressure_23`: `pressure`
+* `weather_wind_speed_9`: `wind_speed`
+* `weather_wind_speed_unit_2`: `wind_speed_unit`
 
 Each table also has `timestamp`, `row_id`, `insert_timestamp`, `tsd_name`, and `tsd_id`. The counter at the end of each table name is assigned by AnyLog and differs between runs.
 
@@ -559,7 +559,7 @@ ws
     "name": "temperature",
     "description": "object for MQTT ws/ws_841/weather/temperature",
     "dbms": "env_sensor",
-    "table": "temperature_61",
+    "table": "weather_temperature_61",
     "column": "temperature",
     "id": "6f0a3c9e1d5b72a8e4c0f1d9b3a6e582",
     "date": "2026-11-30T11:46:12.391628Z",
@@ -583,7 +583,7 @@ ws
     "name": "humidity",
     "description": "object for MQTT ws/ws_841/weather/humidity",
     "dbms": "env_sensor",
-    "table": "humidity_25",
+    "table": "weather_humidity_25",
     "column": "humidity",
     "id": "2e8c5a0f7d1b93e6c4a0d8f2b5e7c106",
     "date": "2026-11-30T11:46:12.412094Z",
@@ -626,17 +626,17 @@ This creates four tables, one per group:
 
 **Tables:**
 
-* `temperature_group_62`
-* `humidity_group_26`
-* `pressure_group_24`
-* `wind_speed_group_10`
+* `weather_group_temperature_1`
+* `weather_group_humidity_1`
+* `weather_group_pressure_1`
+* `weather_group_wind_speed_1`
 
 **Columns:**
 
-* `temperature_group_62`: `timestamp`, `temperature`, `temperature_unit`, `station_id`, `location`
-* `humidity_group_26`: `timestamp`, `humidity`, `humidity_unit`, `station_id`, `location`
-* `pressure_group_24`: `timestamp`, `pressure`, `station_id`, `location`
-* `wind_speed_group_10`: `timestamp`, `wind_speed`, `wind_speed_unit`, `station_id`, `location`
+* `weather_group_temperature_1`: `timestamp`, `temperature`, `temperature_unit`, `station_id`, `location`
+* `weather_group_humidity_1`: `timestamp`, `humidity`, `humidity_unit`, `station_id`, `location`
+* `weather_group_pressure_1`: `timestamp`, `pressure`, `station_id`, `location`
+* `weather_group_wind_speed_1`: `timestamp`, `wind_speed`, `wind_speed_unit`, `station_id`, `location`
 
 **UNS tree:**
 
@@ -669,7 +669,7 @@ ws
     "name": "temperature",
     "description": "object for MQTT ws/ws_852/weather/temperature",
     "dbms": "env_sensor",
-    "table": "temperature_group_62",
+    "table": "weather_group_temperature_1",
     "column": "temperature",
     "id": "3b8e5a1d9f07c24e6d0b2a8f5c9e1d74",
     "date": "2026-11-30T11:31:45.598733Z",
@@ -693,7 +693,7 @@ ws
     "name": "humidity",
     "description": "object for MQTT ws/ws_852/weather/humidity",
     "dbms": "env_sensor",
-    "table": "humidity_group_26",
+    "table": "weather_group_humidity_1",
     "column": "humidity",
     "id": "c05f9d2b7e18a436d1e4b0c9a7f3d285",
     "date": "2026-11-30T11:31:45.620397Z",
@@ -708,12 +708,16 @@ The table name depends on whether the topic sets `table` and whether `generated_
 
 | Topic settings | Table name | Example |
 | --- | --- | --- |
-| `table_per_value`, no `table` | `{key}_{counter}` | `temperature_61` |
+| `table_per_value`, no `table`, no `table_prefix` | `{topic leaf}_{key}_{counter}` | `weather_temperature_61` |
+| `table_per_value`, no `table`, `table_prefix = my_prefix` | `{table_prefix}_{key}_{counter}` | `my_prefix_temperature_61` |
 | `table_per_value`, `table = my_table` | `{table}_{key}` | `my_table_temperature` |
-| `generated_tables`, no `table` | `{first key}_group_{counter}` | `temperature_group_62` |
+| `generated_tables`, no `table`, no `table_prefix` | `{topic leaf}_group_{first key}_1` | `weather_group_temperature_1` |
+| `generated_tables`, no `table`, `table_prefix = my_prefix` | `{table_prefix}_group_{first key}_1` | `my_prefix_group_temperature_1` |
 | `generated_tables`, `table = my_table` | `{table}_group_{first key}` | `my_table_group_temperature` |
 
-For `{table}_group_{first key}`, each group gets one table named after its first key.
+The topic leaf is the last segment of the topic. For `ws/WS-841/weather` it is `weather`.
+
+For `{table}_group_{first key}`, each group gets one table named after its first key. A group name without `table` ends in `_1` and has no counter. So every station on the same topic leaf writes to the same group tables, and its rows are told apart by `station_id`. The per-key names have a counter, so each station gets its own tables.
 
 Example with `table = my_table` and `table_per_value = true`, no `generated_tables`: the nine tables from the first example are named `my_table_station_id`, `my_table_location`, `my_table_temperature`, and so on, one per key.
 
@@ -1564,7 +1568,7 @@ Each station sends its full payload to `ws/<station>/weather`. Run one client pe
     )>
 ```
 
-Its UNS leaves are under `ws/ws_852/weather`, as in the [generated_tables](#group-keys-into-shared-tables-generated_tables) example. A second station, for example `ws/WS-853/weather`, gets its own leaves under `ws/ws_853/weather` and its own tables.
+Its UNS leaves are under `ws/ws_852/weather`, as in the [generated_tables](#group-keys-into-shared-tables-generated_tables) example. A second station, for example `ws/WS-853/weather`, gets its own leaves under `ws/ws_853/weather`. Its group tables have the same names as the first station's (for example `weather_group_temperature_1`), because the group name has no counter. Its rows are told apart by `station_id`. Its per-key tables get new counters, so they are separate.
 
 ### Generic payload on one topic per measurement
 
