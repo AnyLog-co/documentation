@@ -1,6 +1,6 @@
 ---
 title: "Get and Set Reference"
-description: "Reference for AnyLog's get and set commands — node status, dictionary, resource monitoring, configuration, and the node dictionary."
+description: "Reference for AnyLog's get and set commands — node configuration, runtime settings, data discovery, and utility commands."
 layout: page
 ---
 <!---
@@ -11,158 +11,20 @@ layout: page
  | 2026-07-20 | Eric Aquaronne | added change log | 2.0.2606 |
 --->
 
-AnyLog's `get` commands provide a unified interface for inspecting every aspect of a running node — its services, data
-volumes, resource usage, configuration, and connectivity. `set` and `reset` commands configure variables and runtime
-behavior. All of these commands can be issued locally on the CLI or remotely via `run client`.
+AnyLog's `get` commands retrieve information about a running node and its configuration.
+The `set` and `reset` commands configure variables and runtime behavior.
+These commands can be issued locally on the CLI or remotely via `run client`.
+
+## Node monitoring
+
+Monitoring commands are documented in [Node Monitoring](10-%20Monitoring%20Nodes.md).
+Refer to that document for command syntax, options, and examples for node status,
+resource utilization, operating system processes, network monitoring, service
+activity, thread pools, and continuous monitoring.
 
 ---
 
-
-
----
-
-## Node status
-
-### Get node status
-
-The `get status` command returns the operational status of a node, including
-its assigned name, uptime, and profiling status. Users can extend the returned
-information with values maintained in the node's dictionary.
-
-The command can be issued locally or to any peer node in the network using
-the `run client` command. This functionality allows users and applications
-to monitor distributed nodes, including their operational status, resource
-utilization, and application-specific metrics.
-
-**Usage**:
-```
-get status
-get status [where format = json]
-get status where include = [dictionary key]
-```
-
-**Command options**:
-
-| Option | Description                                                                                                                                      |
-| --- |--------------------------------------------------------------------------------------------------------------------------------------------------|
-| `format` | An optional parameter specifying the reply format to be in JSON |
-| `include` | Extends the returned information with values maintained in the node's dictionary. Multiple `include` conditions can be specified. When `include` is specified, the reply is always returned as a JSON object, regardless of whether the `format` option is specified. |
-
-#### Basic node status
-
-When executed without additional options, the command returns the node name and its operational status.
-
-**Example**:
-```
-get status
-```
-See details at [set node name](#set-node-name) [abc](10-%20Monitoring%20Nodes.md#get-node-status)
-
-If the node name was assigned using the `set node name` command, the reply includes the assigned name.
-
-A node can issue a `get status` command to any peer in the network.
-
-**Example**:
-```
-run client (10.0.0.78:7848) get status
-[From Node 10.0.0.78:7848] 'AnyLog@24.23.250.144:7848 running'
-```
-
-If profiling is enabled, the reply also indicates that the node is running in profiling mode.
-
-#### Structured node status
-
-Specifying `format = json` returns detailed node status information as a
-JSON object.
-
-**Example**:
-```
-get status where format = json
-```
-
-**Example reply**:
-```json
-{
-    "assigned_name": "AnyLog@24.23.250.144:7848",
-    "status": "running",
-    "profiling": false,
-    "uptime": "12:35:42"
-}
-```
-
-The returned attributes are:
-
-| Attribute | Description |
-| --- | --- |
-| `assigned_name` | The name of the node, which can be assigned using the `set node name` command. |
-| `status` | The operational status of the node. |
-| `profiling` | Indicates whether the node is running in profiling mode. |
-| `uptime` | The elapsed time since the node was started, expressed in hours, minutes, and seconds (`HH:MM:SS`). |
-
-#### Extending the node status information
-
-The `include` option allows users to extend the returned status information
-with values maintained in the node's dictionary.
-
-For example, the scheduler can be configured to periodically monitor CPU
-utilization, CPU temperature, available disk space, and disk utilization,
-and maintain the results in the node's dictionary.
-
-The `get status` command can retrieve these values together with the
-standard node status information in a single request.
-
-**Example**:
-
-Setup on the monitored node:
-```
-cpu_percent = get node info cpu_percent
-cpu_temperature = get cpu temperature
-disk_free = get disk free d:\
-disk_percentage = get disk percentage d:\
-```
-
-Retrieving the status information locally:
-```
-get status where include = !cpu_percent and include = !cpu_temperature and include = !disk_free and include = !disk_percentage
-```
-
-Retrieving the status information from a peer node:
-```
-run client (10.0.0.78:7848) get status where include = !!cpu_percent and include = !!cpu_temperature and include = !!disk_free and include = !!disk_percentage
-```
-
-**Example reply**:
-```
-[From Node 10.0.0.78:7848]
-{
-    "assigned_name": "AnyLog@24.23.250.144:7848",
-    "status": "running",
-    "profiling": false,
-    "uptime": "12:35:42",
-    "cpu_percent": "6.7",
-    "cpu_temperature": "42.0",
-    "disk_free": "990713614336",
-    "disk_percentage": "99.05"
-}
-```
-
-When issuing the command locally, dictionary keys are prefixed with `!`.
-When issuing the command to a peer node using `run client`, dictionary keys
-are prefixed with `!!` to defer their evaluation to the target node.
-
-The dictionary keys become attribute names in the returned JSON object,
-without the `!` prefix.
-
-#### Notes
-
-* The `format` option can be specified only once.
-* Multiple `include` conditions can be specified in a single command.
-* The `include` option retrieves values maintained in the dictionary rather
-  than executing the commands used to populate them.
-* Users can leverage the scheduler to periodically update dictionary values,
-  making the `get status` command a customizable node monitoring interface.
-* The command reports the status of the node on which it is executed,
-  regardless of whether it is issued locally or remotely.
+## Node information and utility commands
 
 ### get processes
 
@@ -252,7 +114,14 @@ Returns a JSON object containing the assigned numeric ID:
 {"unique_id": 3}
 ```
 
-#### Get Timezone Info
+**Notes**
+
+- Cluster IDs are generated using the number of root clusters recorded in the blockchain ledger and the local counter.
+- Replica IDs are maintained independently for each cluster, using the number of operators registered to that cluster.
+- The command should be executed through a single designated node to avoid duplicate ID assignments.
+- On an error, `unique_id` is returned as `-1` with an error status.
+
+### Get Timezone Info
 
 The `get timezone info` command returns the timezone and current local date and time of the computing environment in which the AnyLog node is running.
 
@@ -271,13 +140,6 @@ The command is useful for verifying timezone configurations, troubleshooting tim
 The returned information reflects the timezone configured in the operating system or container in which AnyLog is running.
 
 If timezone information is unavailable, the command returns only the local date and time. If neither can be retrieved, the command returns `Failed to retrieve timezone info`.
-
-**Notes**
-
-- Cluster IDs are generated using the number of root clusters recorded in the blockchain ledger and the local counter.
-- Replica IDs are maintained independently for each cluster, using the number of operators registered to that cluster.
-- The command should be executed through a single designated node to avoid duplicate ID assignments.
-- On an error, `unique_id` is returned as `-1` with an error status.
 
 ### Get Datetime Command
 
@@ -338,32 +200,6 @@ The resulting value can be referenced in subsequent AnyLog commands using `!date
 * Invalid timezone names or date-time expressions result in an error.
 * The command is particularly useful in scripts, scheduled processes, and dynamically constructing time-based SQL queries.
 * To retrieve the node's configured timezone and current local date and time, use the `get timezone info` command.
-
-### Get access
-
-The `get access` command checks whether a specified file or directory exists
-and determines the access permissions available to the AnyLog process on
-the current node.
-
-**Usage**:
-```
-get access [file or directory path]
-```
-
-The path can be specified explicitly or referenced using a key maintained in the node's dictionary.
-
-**Examples**:
-```
-get access /home/anylog/data
-get access !archive_dir
-get access !prep_dir
-```
-
-**Example reply**:
-```
-Exits Read  Write Exec
-True  True  True  False
-```
 
 ---
 
@@ -501,15 +337,14 @@ Lists all Operator nodes in the network and the tables each one hosts:
 get data nodes
 ```
 
-### get operator
+### Additional Operator commands
 
-Returns data ingestion details for the local Operator service:
+For Operator activity and summary monitoring, see [Node Monitoring](10-%20Monitoring%20Nodes.md).
+The following additional commands provide ingestion and configuration details:
 
 ```anylog
-get operator
 get operator stat format = json
 get operator inserts
-get operator summary
 get operator config
 ```
 
@@ -536,94 +371,7 @@ get servers where company = anylog bring [operator][ip] : [operator][port] --- [
 
 ---
 
-## Resource monitoring
-
-These commands require <a href="https://psutil.readthedocs.io/en/latest/" target="_blank">psutil</a> to be installed on
-the node.
-
-### Memory, CPU, disk
-
-```anylog
-get memory info             # RAM usage
-get cpu info                # CPU details
-get cpu temperature         # CPU temperature (if supported)
-get ip list                 # all IP addresses on the node
-get disk usage [path]       # disk usage at path
-get disk free [path]        # free space at path
-get disk total [path]       # total capacity at path
-get disk percentage [path]  # usage as a percentage
-```
-
-### get os process
-
-```anylog
-get os process              # AnyLog process (same as get os process anylog)
-get os process anylog       # CPU and memory for the AnyLog process
-get os process [pid]        # info for a specific PID
-get os process all          # all processes (takes ~1 second for CPU measurement)
-get os process list         # process names and PIDs
-```
-
-### get node info
-
-Maps to psutil calls and returns structured system metrics. Values can be stored in a database table or sent to an
-aggregator node.
-
-```anylog
-get node info cpu_percent
-get node info cpu_times
-get node info cpu_times_percent
-get node info getloadavg
-get node info swap_memory
-get node info disk_io_counters
-get node info disk_io_counters read_count
-get node info net_io_counters
-get node info net_io_counters bytes_recv
-```
-
-Store directly into a database table:
-```anylog
-get node info cpu_percent into dbms = monitor and table = cpu_percent
-```
-
-### Get pool info
-
-A group of commands that provides statistical information on groups of threads leveraged by different processes.
-Each returns, for each thread in the group, its current status and usage.
-
-Usage:
-```anylog
-get [group name] pool where details = [true/false] and reset = [true/false]
-```
-* The ***where*** condition is optional.
-* ***details*** provides additional details on the usage of each thread.
-* ***reset***, if used, sets the pool statistics to 0.
-
-Group names:
-
-| Group Name | Usage |
-|---|---|
-| query | Threads supporting queries |
-| operator | Threads supporting the operator process |
-| rest | Threads supporting communications with applications |
-| tcp | Threads supporting communications with network peers |
-| msg | Threads supporting the message broker functionality |
-
-Example 1:
-```anylog
-get tcp pool
-```
-returns:
-```anylog
-TCP Pool with 6 threads: [1, 1, 0, 0, 0, 0]
-```
-Meaning 2 of the 6 threads are busy, 4 are at rest.
-
-Example 2:
-```anylog
-get query pool where details = true
-```
-Lists the threads and, for each thread: Status (0 = at rest, 1 = busy), Calls (number of times the thread was called), and Percentage of usage.
+## DNS lookup
 
 ### Get DNS name
 
@@ -653,38 +401,6 @@ By default, the local dictionary assigns IPs and DNS values to the following key
 | external_dns | The global DNS |
 
 The following commands can use IP values or DNS names interchangeably: `run tcp server`, `run rest server`, `run message broker`.
-
----
-
-## Continuous monitoring
-
-`continuous` repeats one or more monitoring commands on a fixed interval. Press any key to stop.
-
-```anylog
-continuous [seconds] [command1], [command2], ...
-```
-
-| Command | Description |
-|---|---|
-| `cpu` | System CPU usage |
-| `cpu anylog` | AnyLog process CPU usage |
-| `cpu [process]` | Named process CPU usage |
-| `get cpu usage` | Per-CPU breakdown |
-| `get operator` | Operator status |
-| `get operator summary` | Operator summary |
-| `get streaming` | Streaming buffer status |
-| `get query pool` | Query thread pool |
-| `get operator pool` | Operator thread pool |
-| `get rest pool` | REST thread pool |
-| `get tcp pool` | TCP thread pool |
-| `get msg pool` | Message broker thread pool |
-
-Examples:
-```anylog
-continuous cpu, cpu anylog, get operator summary, get streaming
-
-continuous 10 run client () sql my_dbms select max(timestamp), count(*) from my_table where timestamp >= NOW() - 5 minutes
-```
 
 ---
 
@@ -741,7 +457,6 @@ get synchronizer            # blockchain sync status
 get metadata version         # current metadata version ID
 get scheduler                # scheduler status
 get scheduler 1              # specific scheduler status
-get streaming                # streaming buffer status and thresholds
 get rest server info         # REST service configuration
 get rest calls                # REST request statistics
 get local broker              # message broker status
@@ -765,7 +480,6 @@ get database size [database name]  # size of the named database in bytes
 get node id                      # unique identifier of the node
 get hardware id                  # unique identifier of the hardware
 get mcp status                   # info on the MCP clients connected to the node
-get node resources               # info on resources available to the node
 get installed packages           # list of installed Python packages
 ```
 

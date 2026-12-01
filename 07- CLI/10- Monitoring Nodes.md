@@ -22,7 +22,7 @@ collect monitoring information and maintain historical monitoring data.
 Please review [Southbound Monitoring](../04-%20Southbound%20Interfaces/05-%20Monitoring)
 for further details on node, Docker, and Syslog monitoring.
 
-### Monitoring commands
+## Monitoring commands
 
 | Command | Description |
 | --- | --- |
@@ -50,7 +50,7 @@ for further details on node, Docker, and Syslog monitoring.
 | [`get x pool`](#continuous-monitoring-of-anylog-services) | Returns X thread pool information. |
 | [`continuous`](#continuous-monitoring) | Continuously executes monitoring commands and visualizes resource utilization and service activity. |
 
-### Get node status
+## Get node status
 
 The `get status` command returns the operational status of an AnyLog node.
 
@@ -85,7 +85,7 @@ includes the assigned name.
 If the node is running in profiling mode, the text reply also indicates
 that profiling is active.
 
-#### Structured node status
+### Structured node status
 
 The `format` option allows users to retrieve node status information
 in table or JSON format.
@@ -105,7 +105,7 @@ get status where format = table
 get status where format = json
 ```
 
-#### Extending the node status information
+### Extending the node status information
 
 Users can extend the information returned by the `get status` command
 by including values maintained in the node's dictionary.
@@ -153,7 +153,7 @@ get status where format = json and include = !cpu_percent and include = !cpu_tem
 This functionality allows users to customize the monitoring information
 returned by each node without modifying the node's software.
 
-#### Monitoring the status of a peer node
+### Monitoring the status of a peer node
 
 The `get status` command can be issued to a peer node using the
 `run client` command.
@@ -176,7 +176,7 @@ The double exclamation mark (`!!`) indicates that the dictionary
 reference is evaluated on the target node rather than on the node
 issuing the command.
 
-### Get node resources
+## Get node resources
 
 The `get node resources` command returns detailed information about
 the computing environment in which an AnyLog node is running,
@@ -249,7 +249,7 @@ Retrieve resource information from a peer node:
 run client (10.0.0.78:7848) get node resources where format = json
 ```
 
-### Get stats
+## Get stats
 
 The `get stats` command provides operational statistics on services
 enabled on the node, such as the Operator and Publisher services.
@@ -281,7 +281,7 @@ Node name                                Status Operational time Processing time
 power-plant-operator1@172.105.6.90:32148|Active|176:56:09       |176:56:09      |00:00:28    |      62|   473,798|         0|           1|         0.74|
 ```
 
-### Get node info
+## Get node info
 
 The `get node info` command provides access to operating system and
 hardware monitoring information using the
@@ -320,7 +320,7 @@ AL > get node info net_io_counters bytes_recv
 33476307972
 ```
 
-#### CPU statistics
+### CPU statistics
 
 ```anylog
 get node info cpu_percent
@@ -331,7 +331,7 @@ get node info cpu_times_percent idle
 get node info getloadavg
 ```
 
-#### Swap memory statistics
+### Swap memory statistics
 
 ```anylog
 get node info swap_memory
@@ -341,7 +341,7 @@ get node info swap_memory free
 get node info swap_memory percent
 ```
 
-#### Disk I/O statistics
+### Disk I/O statistics
 
 ```anylog
 get node info disk_io_counters
@@ -351,7 +351,7 @@ get node info disk_io_counters read_bytes
 get node info disk_io_counters write_bytes
 ```
 
-#### Network I/O statistics
+### Network I/O statistics
 
 ```anylog
 get node info net_io_counters
@@ -361,7 +361,7 @@ get node info net_io_counters packets_sent
 get node info net_io_counters packets_recv
 ```
 
-#### Assigning monitoring information to dictionary keys
+### Assigning monitoring information to dictionary keys
 
 The information returned by the `get node info` command can be
 assigned to dictionary keys.
@@ -377,7 +377,7 @@ swap_percent = get node info swap_memory percent
 These values can be periodically updated using the scheduler and
 retrieved using the `get status` command.
 
-#### Storing monitoring information in database tables
+### Storing monitoring information in database tables
 
 Monitoring information can be streamed into database tables managed
 by AnyLog.
@@ -448,12 +448,12 @@ The generated records are processed using AnyLog's streaming mechanism.
 * The `getloadavg` function returns a regular tuple and is not
   supported with the `into` clause.
 
-### CPU monitoring
+## CPU monitoring
 
 AnyLog provides commands to retrieve CPU configuration, CPU utilization,
 and temperature information.
 
-#### Get CPU info
+### Get CPU info
 
 The `get cpu info` command returns the number of physical and logical
 CPU cores available on the machine.
@@ -469,7 +469,7 @@ Physical Cores: 8
 Logical Cores:  16
 ```
 
-#### Get CPU usage
+### Get CPU usage
 
 The `get cpu usage` command returns the CPU utilization percentage for
 each logical CPU core, as well as the average utilization across all cores.
@@ -511,7 +511,7 @@ The returned information can also be assigned to a dictionary key:
 cpu_usage = get cpu usage where format = json
 ```
 
-#### Get CPU temperature
+### Get CPU temperature
 
 The `get cpu temperature` command returns temperature information
 provided by the hardware sensors available on the machine.
@@ -542,7 +542,7 @@ The returned information can also be maintained in the node's dictionary:
 cpu_temperature = get cpu temperature
 ```
 
-### Get memory info
+## Get memory info
 
 The `get memory info` command returns information about physical
 memory availability and utilization on the machine.
@@ -584,7 +584,7 @@ Physical memory information in JSON format can be retrieved using:
 get node resources where format = json
 ```
 
-### Get disk
+## Get disk
 
 The `get disk` command provides information about the filesystem
 associated with a specified path.
@@ -642,7 +642,7 @@ Disk I/O statistics can be retrieved using:
 get node info disk_io_counters
 ```
 
-### Get access
+## Get access
 
 The `get access` command checks whether a specified file or directory
 exists and determines the access permissions available to the AnyLog
@@ -686,7 +686,7 @@ The command can also be issued to a peer node:
 run client (10.0.0.78:7848) get access !!archive_dir
 ```
 
-### Get OS process
+## Get OS process
 
 The `get os process` command provides information about operating
 system processes, including the AnyLog process.
@@ -747,12 +747,12 @@ each process.
 
 Access to process information depends on operating system permissions.
 
-### Network monitoring
+## Network monitoring
 
 AnyLog provides commands to monitor network interfaces, IP addresses,
 socket connections, and network traffic.
 
-#### Get IP list
+### Get IP list
 
 The `get ip list` command returns the IPv4 and IPv6 addresses associated
 with the network interfaces available on the machine.
@@ -779,7 +779,7 @@ IPv4    lo         127.0.0.1
 IPv6    lo         ::1
 ```
 
-#### Get machine connections
+### Get machine connections
 
 The `get machine connections` command returns information about
 IPv4 and IPv6 socket connections on the machine.
@@ -821,7 +821,7 @@ The command is useful for:
 The visibility of socket and process information depends on operating
 system permissions.
 
-#### Network traffic statistics
+### Network traffic statistics
 
 System-wide network traffic statistics can be retrieved using the
 `get node info` command.
@@ -845,7 +845,7 @@ for historical analysis:
 get node info net_io_counters into dbms = monitor and table = network_counters
 ```
 
-### Continuous monitoring
+## Continuous monitoring
 
 The `continuous` command provides continuous monitoring of node
 resources, operating system processes, and AnyLog services directly
@@ -872,7 +872,7 @@ by pressing Enter.
 Only one continuous monitoring session is intended to be active
 on a node at a time.
 
-#### Continuous CPU and memory monitoring
+### Continuous CPU and memory monitoring
 
 The `cpu` option provides a continuously updated view of CPU
 utilization and memory usage.
@@ -931,7 +931,7 @@ When monitoring the entire machine, memory usage represents used
 physical memory. When monitoring individual processes or groups of
 processes, memory usage represents virtual memory size.
 
-#### Continuous monitoring of AnyLog services
+### Continuous monitoring of AnyLog services
 
 The following commands support continuous visualization:
 
@@ -959,7 +959,7 @@ continuous get rest pool
 continuous 10 get cpu usage
 ```
 
-#### Monitoring multiple resources and services
+### Monitoring multiple resources and services
 
 Multiple supported visualization commands can be specified in a
 single `continuous` command by separating the commands with commas.
@@ -1011,7 +1011,7 @@ This functionality allows users to correlate resource utilization
 with AnyLog service activity, identify processing bottlenecks,
 and troubleshoot resource constraints.
 
-#### Continuous execution of CLI commands
+### Continuous execution of CLI commands
 
 The `continuous` command can also periodically execute a single CLI
 command that is not part of the predefined visualization commands.
@@ -1032,7 +1032,7 @@ regular CLI output rather than refreshing a dedicated visualization.
 Only the predefined visualization commands can be combined using
 comma-separated syntax.
 
-### Monitoring distributed nodes
+## Monitoring distributed nodes
 
 AnyLog's networking capabilities allow users to monitor distributed
 nodes without requiring a centralized monitoring server.
@@ -1060,7 +1060,7 @@ run client (10.0.0.78:7848) get disk free !!archive_dir
 run client (10.0.0.78:7848) get access !!watch_dir
 ```
 
-#### Maintaining distributed historical monitoring data
+### Maintaining distributed historical monitoring data
 
 Each node can be configured to periodically collect and store its own
 monitoring information in local database tables.
@@ -1101,7 +1101,7 @@ This approach enables:
 * AI-driven analysis of operational and monitoring information.
 * Monitoring without moving data to a centralized monitoring server.
 
-### Monitoring requirements and considerations
+## Monitoring requirements and considerations
 
 Many of the hardware and operating system monitoring commands rely
 on the [psutil library](https://psutil.readthedocs.io/en/latest/).
