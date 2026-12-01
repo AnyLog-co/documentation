@@ -437,6 +437,7 @@ run uns streamer where frequency = 3
 ### Rules for table names and policies
 
 * `table_per_value` and `generated_tables` require `auto_uns = true`.
+* **Limitation:** `table_per_value` and `generated_tables` split a message into several tables only with a mapping policy (`policy = ...`). Without a policy, the whole row is written to the topic `table` and no split happens.
 * When the policy names a table (`"table": "<name>"`), that table is used and a `table` set on the topic is ignored. To use the topic `table`, the policy `table` must be `""`.
 * A generated table name uses the topic `table` as its base when one is set. Otherwise it starts with the topic `table_prefix`, or with the topic leaf when there is no prefix (see [Table names for `table_per_value` and `generated_tables`](#table-names-for-table_per_value-and-generated_tables)).
 
