@@ -17,94 +17,152 @@ behavior. All of these commands can be issued locally on the CLI or remotely via
 
 ---
 
-## The node dictionary
 
-Every node maintains a dictionary that associates keys with values. When a node is initialized, some keys are
-preassigned with values. Users and processes can assign new values to new or existing keys.
-
-Assigning a value to a key is done with the following call:
-```anylog
-[key] = [value]
-```
-Or use the set command:
-```anylog
-set [key] = [value]
-```
-
-The following example assigns a path to the key dbms_dir:
-```anylog
-dbms_dir = D:\AnyLog-Code\AnyLog-Network\data\dbms
-```
-
-Use the following command to delete an assignment:
-```anylog
-[key] = ""
-```
-Or:
-```anylog
-set [key] = ""
-```
-
-To retrieve the value assigned to a key, prefix the key name with an exclamation point:
-```anylog
-![key]
-```
-Or use the get command:
-```anylog
-get ![key]
-```
-
-### get dictionary
-
-```anylog
-get dictionary                          # all key-value pairs
-get dictionary where format = json      # JSON output
-get dictionary _dir                     # keys containing substring '_dir'
-!my_key                                 # retrieve a single value on the CLI
-get !my_key                             # retrieve via REST or remote CLI
-```
-
-### get env var
-
-Lists OS-level environment variables:
-
-```anylog
-get env var
-get env var where format = json
-$MY_VAR                                 # retrieve a single env var
-```
 
 ---
 
 ## Node status
 
-### get status
+### Get node status
 
-Returns whether the node is running, its assigned name, and optional extra metrics:
+The `get status` command returns the operational status of a node, including
+its assigned name, uptime, and profiling status. Users can extend the returned
+information with values maintained in the node's dictionary.
 
-```anylog
+The command can be issued locally or to any peer node in the network using
+the `run client` command. This functionality allows users and applications
+to monitor distributed nodes, including their operational status, resource
+utilization, and application-specific metrics.
+
+**Usage**:
+```
 get status
+get status [where format = json]
+get status where include = [dictionary key]
+```
+
+**Command options**:
+
+| Option | Description                                                                                                                                      |
+| --- |--------------------------------------------------------------------------------------------------------------------------------------------------|
+| `format` | An optional parameter specifying the reply format to be in JSON |
+| `include` | Extends the returned information with values maintained in the node's dictionary. Multiple `include` conditions can be specified. When `include` is specified, the reply is always returned as a JSON object, regardless of whether the `format` option is specified. |
+
+#### Basic node status
+
+When executed without additional options, the command returns the node name and its operational status.
+
+**Example**:
+```
+get status
+```
+See details at [set node name](#set-node-name) [abc](10-%20Monitoring%20Nodes.md#get-node-status)
+
+If the node name was assigned using the `set node name` command, the reply includes the assigned name.
+
+A node can issue a `get status` command to any peer in the network.
+
+**Example**:
+```
+run client (10.0.0.78:7848) get status
+[From Node 10.0.0.78:7848] 'AnyLog@24.23.250.144:7848 running'
+```
+
+If profiling is enabled, the reply also indicates that the node is running in profiling mode.
+
+#### Structured node status
+
+Specifying `format = json` returns detailed node status information as a
+JSON object.
+
+**Example**:
+```
 get status where format = json
 ```
 
-Extend the response to include monitored variables:
-```anylog
-get status where include = !!cpu_percent and include = !!disk_free
-```
-
-Example response:
+**Example reply**:
 ```json
 {
-  "assigned_name": "bachelor-query@172.233.208.212:32348",
-  "status": "running",
-  "profiling": false
+    "assigned_name": "AnyLog@24.23.250.144:7848",
+    "status": "running",
+    "profiling": false,
+    "uptime": "12:35:42"
 }
 ```
 
-Issue against a peer node:
-```anylog
-run client 10.0.0.78:7848 get status
+The returned attributes are:
+
+| Attribute | Description |
+| --- | --- |
+| `assigned_name` | The name of the node, which can be assigned using the `set node name` command. |
+| `status` | The operational status of the node. |
+| `profiling` | Indicates whether the node is running in profiling mode. |
+| `uptime` | The elapsed time since the node was started, expressed in hours, minutes, and seconds (`HH:MM:SS`). |
+
+#### Extending the node status information
+
+The `include` option allows users to extend the returned status information
+with values maintained in the node's dictionary.
+
+For example, the scheduler can be configured to periodically monitor CPU
+utilization, CPU temperature, available disk space, and disk utilization,
+and maintain the results in the node's dictionary.
+
+The `get status` command can retrieve these values together with the
+standard node status information in a single request.
+
+**Example**:
+
+Setup on the monitored node:
 ```
+cpu_percent = get node info cpu_percent
+cpu_temperature = get cpu temperature
+disk_free = get disk free d:\
+disk_percentage = get disk percentage d:\
+```
+
+Retrieving the status information locally:
+```
+get status where include = !cpu_percent and include = !cpu_temperature and include = !disk_free and include = !disk_percentage
+```
+
+Retrieving the status information from a peer node:
+```
+run client (10.0.0.78:7848) get status where include = !!cpu_percent and include = !!cpu_temperature and include = !!disk_free and include = !!disk_percentage
+```
+
+**Example reply**:
+```
+[From Node 10.0.0.78:7848]
+{
+    "assigned_name": "AnyLog@24.23.250.144:7848",
+    "status": "running",
+    "profiling": false,
+    "uptime": "12:35:42",
+    "cpu_percent": "6.7",
+    "cpu_temperature": "42.0",
+    "disk_free": "990713614336",
+    "disk_percentage": "99.05"
+}
+```
+
+When issuing the command locally, dictionary keys are prefixed with `!`.
+When issuing the command to a peer node using `run client`, dictionary keys
+are prefixed with `!!` to defer their evaluation to the target node.
+
+The dictionary keys become attribute names in the returned JSON object,
+without the `!` prefix.
+
+#### Notes
+
+* The `format` option can be specified only once.
+* Multiple `include` conditions can be specified in a single command.
+* The `include` option retrieves values maintained in the dictionary rather
+  than executing the commands used to populate them.
+* Users can leverage the scheduler to periodically update dictionary values,
+  making the `get status` command a customizable node monitoring interface.
+* The command reports the status of the node on which it is executed,
+  regardless of whether it is issued locally or remotely.
 
 ### get processes
 
@@ -147,6 +205,11 @@ get platform info
 Return the node name including the IP and Port that identifies the node. The node name is assigned using
 [set node name](#set-node-name). If a name was not assigned, the name returned is "AnyLog".
 
+**Syntax**
+
+```anylog
+get node name
+```
 
 ### get unique id
 
@@ -189,6 +252,26 @@ Returns a JSON object containing the assigned numeric ID:
 {"unique_id": 3}
 ```
 
+#### Get Timezone Info
+
+The `get timezone info` command returns the timezone and current local date and time of the computing environment in which the AnyLog node is running.
+
+```anylog
+get timezone info
+```
+
+Example output:
+
+```text
+PST : 2026-11-27 15:15:30
+```
+
+The command is useful for verifying timezone configurations, troubleshooting timestamp-related issues, and comparing local times across distributed AnyLog nodes.
+
+The returned information reflects the timezone configured in the operating system or container in which AnyLog is running.
+
+If timezone information is unavailable, the command returns only the local date and time. If neither can be retrieved, the command returns `Failed to retrieve timezone info`.
+
 **Notes**
 
 - Cluster IDs are generated using the number of root clusters recorded in the blockchain ledger and the local counter.
@@ -196,6 +279,91 @@ Returns a JSON object containing the assigned numeric ID:
 - The command should be executed through a single designated node to avoid duplicate ID assignments.
 - On an error, `unique_id` is returned as `-1` with an error status.
 
+### Get Datetime Command
+
+The `get datetime` command evaluates a date-time function or expression and returns the resulting date-time string in the specified timezone.
+
+The command supports retrieving the current date and time, adding or subtracting time intervals, and applying date-time functions with multiple modifiers.
+
+**Usage**
+
+```anylog
+get datetime <timezone> <date-time expression>
+```
+
+| Parameter | Description |
+| --- | --- |
+| `timezone` | The timezone in which the resulting date-time string is returned. Supported values include `utc`, `local`, timezone aliases such as `et`, and named timezones such as `Europe/London` and `Asia/Shanghai`. |
+| `date-time expression` | A date-time value, function, or expression used to derive the resulting date-time string. |
+
+**Examples**
+
+**Retrieve the current date and time in different timezones:**
+
+```anylog
+get datetime utc now()
+get datetime local now()
+get datetime et now()
+get datetime Europe/London now()
+get datetime Asia/Shanghai now()
+```
+
+**Add time intervals to a date-time expression:**
+
+```anylog
+get datetime local now() + 3 days
+get datetime utc date() + 2 days
+get datetime utc '2021-03-10 22:10:01.0' + 5 minutes
+```
+
+**Apply multiple date-time modifiers:**
+
+```anylog
+get datetime local timestamp('now','start of month','+1 month','-1 day','-2 hours','+2 minutes')
+get datetime Asia/Shanghai timestamp('now','start of month','+1 month','-1 day','-2 hours','+2 minutes')
+```
+
+**Assign the resulting date-time string to a dictionary variable:**
+
+```anylog
+date_str = get datetime utc now() + 3 days
+```
+
+The resulting value can be referenced in subsequent AnyLog commands using `!date_str`.
+
+**Notes**
+
+* The date-time expression is evaluated before the result is converted to the requested timezone.
+* The `local` timezone refers to the timezone of the computing environment in which the AnyLog node is running.
+* Invalid timezone names or date-time expressions result in an error.
+* The command is particularly useful in scripts, scheduled processes, and dynamically constructing time-based SQL queries.
+* To retrieve the node's configured timezone and current local date and time, use the `get timezone info` command.
+
+### Get access
+
+The `get access` command checks whether a specified file or directory exists
+and determines the access permissions available to the AnyLog process on
+the current node.
+
+**Usage**:
+```
+get access [file or directory path]
+```
+
+The path can be specified explicitly or referenced using a key maintained in the node's dictionary.
+
+**Examples**:
+```
+get access /home/anylog/data
+get access !archive_dir
+get access !prep_dir
+```
+
+**Example reply**:
+```
+Exits Read  Write Exec
+True  True  True  False
+```
 
 ---
 
