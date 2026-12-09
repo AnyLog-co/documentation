@@ -1837,9 +1837,9 @@ Another alternative is to use the `constants` in the topic to set the missing ke
 )>
 ```
 
-The `station_id` column holds `WS-046` on every row, and `group_by_attributes = [station_id]` puts it in each UNS object's `where`.
+In both cases, the `station_id` column holds `WS-046` on every row, and `group_by_attributes = [station_id]` puts it in each UNS object's `where`.
 
-`constants` can be used with a `policy` or with a topic mapping (`column.*` options).
+> **Note:** `constants` can be used with a `policy` or with a topic mapping (`column.*` options).
 
 Another alternative is to use N policies, one per station, where each policy has a literal default for `station_id`:
 
