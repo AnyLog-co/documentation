@@ -226,6 +226,7 @@ A single `run msg client` command can include multiple `topic = (...)` blocks.
 | `uns_objects` | `(name, name)` lists the UNS leaves to create under the topic. In case of a single topic that allows the creation of different UNS leaves. Only the listed names become objects. |
 | `uns_column` | Column name stored on each leaf object (`column = <name>`). Example: the row has a generic column `value`, so `uns_column = value` stores `column = value` on each leaf. |
 | `group_by_attributes` | `[name, ...]` lists the names whose values are stored on each UNS object as its `where` (for example `[station_id]` gives `station_id = 'WS-001'`). Stays in the topic. |
+| `constants` | `{"name": "value"}` sets literal values for keys the payload cannot carry, such as `station_id` or `plc_id`. Each key is stored as a column with that value on every row. Stays in the topic. |
 | `policy` | Reusable mapping policy previously inserted into the blockchain. Replaces inline `dbms`, `table`, and `column...` mappings. |
 
 ## Topic matching and table naming
@@ -1823,6 +1824,22 @@ Run one client per station and set `station_id` as a literal in the client's `co
 * `insert_timestamp`
 * `tsd_name`
 * `tsd_id`
+
+Another alternative is to use the `constants` in the topic to set the missing key as a literal:
+
+```anylog
+<run msg client where broker = local and master_node = !ledger_conn and log = false and topic = (
+    name = "ws/WS-046/#" and
+    auto_uns = true and
+    dbms = env_sensor and
+    constants = {"station_id": "WS-046"} and
+    group_by_attributes = [station_id]
+)>
+```
+
+The `station_id` column holds `WS-046` on every row, and `group_by_attributes = [station_id]` puts it in each UNS object's `where`.
+
+`constants` can be used with a `policy` or with a topic mapping (`column.*` options).
 
 Another alternative is to use N policies, one per station, where each policy has a literal default for `station_id`:
 
