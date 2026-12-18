@@ -15,6 +15,7 @@ layout: page
               that's a different kind of content (a procedure to run, not a question to answer) — this FAQ now
               links to it rather than duplicating it. Kept full answers only where no single dedicated doc
               exists yet (comparison tables, "why does X happen" explanations specific to this FAQ).
+- 2026-12-18 | Roy Shadmon | aligned hardware requirements with the prerequisites page | 2.1.2611
 -->
 
 ## General
@@ -50,12 +51,12 @@ documented.)*
 
 | Category | Requirement |
 |---|---|
-| Operating System | Linux (Ubuntu, RedHat, Alpine, SUSE), Windows, Mac |
-| Memory footprint | 100 MB available without Docker; 300 MB available with Docker |
-| Databases | PostgreSQL (optional); SQLite (default, no install needed); MongoDB (only if blob storage is needed) |
-| CPU | Intel, ARM, and AMD supported; single-CPU machines up to large multi-core servers (gateways, Raspberry Pi, etc.) |
-| Network | TCP-based network required; overlay networks recommended (Nebula is default); static IP and 3 open ports per node |
-| Deployment options | Executable (background process), Docker, or Kubernetes |
+| Operating System | Linux, Windows, or macOS |
+| Memory footprint | 700 MB for a standard node. 1.3 GB when the image includes video processing |
+| Databases | SQLite (included, default); PostgreSQL 12–16 (optional, larger nodes); MongoDB (optional, blob storage) |
+| CPU | Intel, AMD, or ARM. Single-CPU machines (gateways, Raspberry Pi) through large multi-core servers |
+| Network | TCP. Stable IP, with TCP and REST ports open on every node and the broker port open where a broker runs. Nebula is the default overlay |
+| Deployment options | Docker, Kubernetes, or an executable (background process) |
 
 See [Prerequisites](../01-%20Getting%20Started/02-%20Prerequisite.md) for the full compatibility matrix.
 
