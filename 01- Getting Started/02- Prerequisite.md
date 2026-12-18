@@ -14,7 +14,7 @@ layout: page
 
 # Prerequisites
 
-Requirements for one AnyLog node. A machine that meets this page can run AnyLog in Docker, in Kubernetes, or as a local executable.
+Requirements to deploy an AnyLog software agent.
 
 ## System
 
