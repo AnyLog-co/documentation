@@ -8,7 +8,7 @@ layout: page
  **Date**   | **Name**       | **Change** | **Version** |
  |------------|----------------|------------|-------------|
  |            |                |            |             |
- | 2026-07-17 | Eric Aquaronne | added change log | 2.0.2606    |
+ | 2026-12-18 | Roy Shadmon | added change log | 2.1.2611    |
  |            |
 --->
 
@@ -26,32 +26,31 @@ layout: page
   </thead>
   <tbody>
     <tr>
-      <td class="feature-cell" rowspan="2">Operating System</td>
-      <td>Linux (Ubuntu, RedHat, Alpine, Suse)</td>
-    </tr>
-    <tr>
-      <td>Windows</td>
-    </tr>
-    <tr>
-      <td class="feature-cell">Python</td>
-      <td>3.11 &ndash; 3.13</td>
+      <td class="feature-cell" rowspan="1">Operating System</td>
+      <td>Linux, Ubuntu, Windows, MacOS</td>
     </tr>
     <tr>
       <td class="feature-cell" rowspan="2">Memory footprint</td>
-      <td>100 MB available for AnyLog deployed without Docker</td>
+      <td>700 MB</td>
     </tr>
     <tr>
-      <td>300 MB available for AnyLog deployed with Docker</td>
+      <td>
+        <strong>Note:</strong>
+        <ol>
+            <li>AnyLog images that include video processing libraries can reach 1.3 GB in size.</li>
+            <li>Upon request, we can provide custom images tailored to specific deployment requirements to reduce the image size and memory footprint.</li>
+        </ol>
+    </td>
     </tr>
     <tr>
       <td class="feature-cell" rowspan="3">Databases</td>
-      <td>PostgreSQL installed (optional)</td>
+      <td>PostgreSQL (optional)</td>
     </tr>
     <tr>
       <td>SQLite (default, no need to install)</td>
     </tr>
     <tr>
-      <td>MongoDB installed (only if blob storage is needed)</td>
+      <td>MongoDB (optional)</td>
     </tr>
     <tr>
       <td class="feature-cell" rowspan="2">CPU</td>
