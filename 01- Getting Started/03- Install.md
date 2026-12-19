@@ -24,7 +24,11 @@ layout: page
                Added "Verify the Standalone Instance" (Part 1) and "Verify the Network" (Part 2)
                sections with status/test node/test network curl checks, closing the previous gap
                where the guide ended without confirming the deployment actually worked.
+- 2026-12-18 | Roy Shadmon | aligned memory with prerequisites (700 MB, 1.3 GB with video processing) and linked the prerequisites page | 2.1.2611
+- 2026-12-18 | Roy Shadmon | added local run reference | 2.1.2611
 -->
+
+# Installation
 
 The directions below provide a zero-touch* quick deployment that does not persist the data — the goal here is just to get 
 off the ground and get a feel for AnyLog, not to stand up a production-ready system.
@@ -49,14 +53,14 @@ AnyLog (`LICENSE_KEY`).</sub>
  
 ## Prerequisites
 
-See also the 'Prerequisite.md' chapter
+Full list: [Prerequisites](02-%20Prerequisite.md).
 
 ### Machine requirements
 
 | Component            | Requirement                                                           |
 |----------------------|-----------------------------------------------------------------------|
 | **Operating System** | Linux (Debian/Ubuntu, RedHat, Alpine, CentOS, Suse) · macOS · Windows |
-| **Memory**           | 100 MB (without Docker) · 300 MB (with Docker)                        |
+| **Memory**           | 700 MB for a standard node. 1.3 GB when the image includes video processing |
 | **CPU**              | Intel, ARM, AMD x64. x86 available on request.                        |
 | **Networking**       | TCP-based network (local, internet, or hybrid)                        |
 
@@ -73,6 +77,8 @@ The default ports for a single-machine 3-node deployment:
 | Query | 32348 | 32349 | — |
 
 If nodes are on separate machines, confirm these ports are accessible between them before deploying.
+
+Running AnyLog on a local machine: <a href="https://medium.com/anylog-network/anylog-2-0-whats-new-and-how-to-run-it-locally-d19ab6ecc8a8" target="_blank">AnyLog 2.0: What's New and How to Run It Locally</a>.
 
 ## Part 1 — Quick Install 
 

@@ -1,114 +1,82 @@
 ---
-title: "Prerequisite and setup considerations"
-description: "pre-req for AnyLog"
+title: "Prerequisites"
+description: "System, database, network, and software requirements for deploying AnyLog."
 layout: page
 ---
 <!---
 ### 📜 Change Log
  **Date**   | **Name**       | **Change** | **Version** |
  |------------|----------------|------------|-------------|
- |            |                |            |             |
  | 2026-07-17 | Eric Aquaronne | added change log | 2.0.2606    |
- |            |
+ | 2026-12-18 | Roy Shadmon | rewrote as a single requirements list | 2.1.2611 |
+ | 2026-12-18 | Roy Shadmon | added local run reference | 2.1.2611 |
 --->
 
----
+# Prerequisites
 
-# Prerequisite and setup considerations
+Requirements to deploy an AnyLog software agent.
 
-<table>
-  <caption>AnyLog Deployment Requirements</caption>
-  <thead>
-    <tr>
-      <th>Feature</th>
-      <th>Requirement</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td class="feature-cell" rowspan="2">Operating System</td>
-      <td>Linux (Ubuntu, RedHat, Alpine, Suse)</td>
-    </tr>
-    <tr>
-      <td>Windows</td>
-    </tr>
-    <tr>
-      <td class="feature-cell">Python</td>
-      <td>3.11 &ndash; 3.13</td>
-    </tr>
-    <tr>
-      <td class="feature-cell" rowspan="2">Memory footprint</td>
-      <td>100 MB available for AnyLog deployed without Docker</td>
-    </tr>
-    <tr>
-      <td>300 MB available for AnyLog deployed with Docker</td>
-    </tr>
-    <tr>
-      <td class="feature-cell" rowspan="3">Databases</td>
-      <td>PostgreSQL installed (optional)</td>
-    </tr>
-    <tr>
-      <td>SQLite (default, no need to install)</td>
-    </tr>
-    <tr>
-      <td>MongoDB installed (only if blob storage is needed)</td>
-    </tr>
-    <tr>
-      <td class="feature-cell" rowspan="2">CPU</td>
-      <td>Intel, ARM, and AMD are supported.</td>
-    </tr>
-    <tr>
-      <td>AnyLog can be deployed on a single CPU machine and up to the largest servers (gateways, Raspberry Pi, and all the way to the largest multi-core machines).</td>
-    </tr>
-    <tr>
-      <td class="feature-cell">Storage</td>
-      <td>AnyLog supports horizontal scaling &mdash; nodes (and storage) are added dynamically as needed, reducing scaling complexity. Requirements are based on expected data volume and retention duration on each node. AnyLog supports automated archival and transfer to larger nodes (if needed).</td>
-    </tr>
-    <tr>
-      <td class="feature-cell" rowspan="3">Network</td>
-      <td>Required: a TCP-based network (local TCP-based networks, over the internet, and combinations are supported)</td>
-    </tr>
-    <tr>
-      <td>An overlay network is recommended. Most overlay networks can be used transparently. Nebula is used as the default overlay network.</td>
-    </tr>
-    <tr>
-      <td>Static IP and 3 ports open and accessible on each node (either via an Overlay Network or without one).</td>
-    </tr>
-    <tr>
-      <td class="feature-cell">Cloud Integration</td>
-      <td>Built-in integration using REST, Pub-Sub, and Kafka.</td>
-    </tr>
-    <tr>
-      <td class="feature-cell">Deployment options</td>
-      <td>Executable (can be deployed as a background process), Docker, or Kubernetes.</td>
-    </tr>
-  </tbody>
-</table>
+## System
 
-**Comments**:
-* Databases: 
-  - SQLite recommended for smaller nodes and in-memory data.
-  - PostgreSQL recommended for larger nodes.
-  - MongoDB used for blob storage.
-  - Multiple databases can be deployed and used on the same node.
-    
-* Network:
-    An Overlay network is recommended for the following reasons:
-    - Isolate the network for security considerations.
-    - Manage IP and Ports availability. Without an overlay network, users needs to configure and manage availability 
-      of IP and Ports used.
+| Item | Requirement |
+| --- | --- |
+| Operating system | Linux, Windows, or macOS |
+| CPU | Intel, AMD, or ARM. From a single CPU (gateways and Raspberry Pi) to large multi-core servers |
+| Memory | 700 MB for a standard node. 1.3 GB when the image includes video processing libraries |
+| Storage | Size the disk for the data retained on the node |
+| Network | TCP. Local, over the internet, or both |
 
----
+A machine with 1 GB of RAM and 25 GB of disk is a practical starting point. Capacity is added by adding nodes. AnyLog can archive data on a node and transfer it to a larger node.
 
-## Compatibility Matrix
+## Databases
 
-| Component                | Status                                                                                                                                                                                                                                                                                                                                                                        |
-|--------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Python**               | 3.11 - 3.13                                                                                                                                                                                                                                                                                                                                                                   |
-| **Operating System**     | No hard requirement - validated on Ubuntu 22.04, Ubuntu 24.04, Windows, and macOS.                                                                                                                                                                                                                                                                                            |
-| **Docker**               | No hard version requirement.                                                                                                                                                                                                                                                                                                                                                  |
-| **Kubernetes**           | No hard version requirement.                                                                                                                                                                                                                                                                                                                                                  |
-| **Database versions**    | AnyLog connects via standard pip packages rather than maintaining its own version list: `psycopg2` (PostgreSQL), the `pymongo` package (MongoDB), `boto3` (S3), and Python's built-in `sqlite3` (SQLite). Version support therefore tracks whatever each of those packages supports - not a separate AnyLog-maintained matrix. PostgreSQL 12-16 are explicitly guaranteed to work. |
-| **Supported connectors** | Not listed here  (see southbound/northbound interfaces/connectors sections).                                                                                                                                                                                                                                                                                                |
+SQLite ships with AnyLog and is the default.
 
-**Recommendation:** For Docker and Kubernetes deployments, use AnyLog's default docker-compose / Kubernetes deployment process rather than a custom setup - the specific Docker/Kubernetes version in use isn't a concern as long as the default deployment process is followed.
+| Database | Use                                       |
+| --- |-------------------------------------------|
+| SQLite | Default. Smaller nodes and in-memory data |
+| PostgreSQL | Optional. Larger nodes. Robust storage    |
+| MongoDB | Optional. Blob storage                    |
+
+A node can use more than one of these at the same time.
+
+## Network
+
+Each node needs a stable IP address that the other nodes can reach, and these ports open:
+
+- TCP and REST on every node
+- The message broker port on nodes that run a broker
+
+Default ports for a standard deployment are listed in [Install](03-%20Install.md#open-ports).
+
+An overlay network is the usual way to provide that address and those ports. Nebula is the default. Other overlay networks work the same way. A plain TCP network is sufficient when the address and ports are already reachable between nodes.
+
+## Deployment
+
+| Method | What to use                    |
+| --- |--------------------------------|
+| Docker | The default Compose deployment |
+| Kubernetes | The default manifests          |
+| Executable | Runs as a background process   |
+
+A license key is required. Request one from the [download page](https://www.anylog.network/download).
+
+Running AnyLog on a local machine: <a href="https://medium.com/anylog-network/anylog-2-0-whats-new-and-how-to-run-it-locally-d19ab6ecc8a8" target="_blank">AnyLog 2.0: What's New and How to Run It Locally</a>.
+
+REST, publish/subscribe, and Kafka are built in. They are configured after the node is running.
+
+## Compatibility
+
+| Component | Supported |
+| --- | --- |
+| Operating system | Validated on Ubuntu 22.04, Ubuntu 24.04, Windows, and macOS. Also deployed on Debian, Red Hat, Alpine, CentOS |
+| Docker | Any current version, with the default Compose deployment |
+| Kubernetes | Any current version, with the default manifests |
+| PostgreSQL | 12–16, through the included `psycopg2` package |
+| MongoDB | Versions supported by the included `pymongo` package |
+| SQLite | Included, through Python's `sqlite3` |
+| S3-compatible storage | Versions supported by the included `boto3` package |
+
+Connectors such as MQTT, OPC-UA, and Modbus are optional. Setup for each one is in Southbound Interfaces and Northbound Connectors.
+
+Next: [Install](03-%20Install.md).
