@@ -1,6 +1,6 @@
 ---
 title: MCP & AI Integration
-description: Connect Claude and other LLM clients to AnyLog via the Model Context Protocol for live data queries, dashboard generation, and AI-driven edge analytics.
+description: Connect Claude, Cursor, Codex, and other LLM clients to AnyLog via the Model Context Protocol for live data queries, dashboard generation, and AI-driven edge analytics.
 layout: page
 ---
 
@@ -9,27 +9,34 @@ layout: page
  **Date**   | **Name**       | **Change**       | **Version** |
  |------------|----------------|------------------|----------|
  |            |                |                  |          |
+ | 2026-12-21 |                | added Cursor and Codex MCP setup from the AnyLog MCP tutorial |  |
+ | 2026-12-21 |                | added MCP tool catalog, dual endpoints, common parameters, and recommended flows |  |
  | 2026-07-20 | Eric Aquaronne | added change log | 2.0.2606 |
  | 2026-04-23 |                | updates based on changes in MCP-Examples related to CORs + AnyLog-Agent     |  |
  | 2026-04-17 |                | file creation    |  |
 --->
 
-Every AnyLog query node exposes a **Model Context Protocol (MCP) server** that gives any compatible AI client — Claude Desktop, Claude.ai, Base44 — live access to your network's schema, data, and node topology. No SQL required on your end.
+Every AnyLog query node exposes a **Model Context Protocol (MCP) server** that gives any compatible AI client — Claude Desktop, Claude.ai, Cursor, Codex, Base44 — live access to your network's schema, data, and node topology. No SQL required on your end.
+
+A walkthrough that publishes demo data and connects Claude, Cursor, and Codex is in <a href="https://medium.com/anylog-network/how-anylogs-mcp-server-gives-ai-agents-the-plant-context-to-get-the-answer-right-the-first-time-146fd731f135" target="_blank">How AnyLog’s MCP server gives AI agents the plant context to get the answer right the first time</a>.
+
+The server currently exposes **19 tools** for node health, data discovery, SQL queries, blockchain/UNS metadata, and CLI help. Agents should call tools with `mode="execute"`.
 
 > **Prerequisite:** The query node must have `SYSTEM_QUERY=true` and `ENABLE_MCP=true` set in `node_configs.env`, and the 
 > REST service must be running. See <a href="{{ '/docs/deployment-scripts//#southbound--data-ingestion-all-off-by-default' | relative_url }}">Deployment Scripts</a>.
 
 ---
 
-## MCP endpoint
+## MCP endpoints
 
-Every query node exposes SSE at:
+Every query node exposes the same 19 tools on two MCP paths:
 
-```
-http://[HOST]:[REST_PORT]/mcp/sse
-```
+| Path | Transport | Typical clients |
+|---|---|---|
+| `http://[HOST]:[REST_PORT]/mcp/sse` | Server-Sent Events (SSE) | Claude Desktop through `mcp-proxy`; Cursor |
+| `http://[HOST]:[REST_PORT]/mcp` | Streamable HTTP | Clients that speak MCP Streamable HTTP, including Codex |
 
-> ⚠️ Always include the `/mcp/sse` suffix. Connecting to the bare node URL (`http://HOST:PORT`) will appear to succeed but all tool calls will fail silently.
+> ⚠️ Include the MCP path. Connecting to the bare node URL (`http://HOST:PORT`) will appear to succeed but all tool calls will fail silently. Claude Desktop and Cursor setups in this guide use `/mcp/sse`.
 
 ---
 
@@ -38,7 +45,7 @@ http://[HOST]:[REST_PORT]/mcp/sse
 | Mode | What you get |
 |---|---|
 | **Dashboard generation** | Claude connects once via MCP to discover schema and topology, then generates a standalone `.html` dashboard wired to the correct tables and queries |
-| **Conversational queries** | Keep Claude Desktop connected — ask natural-language questions about live data at any time (no extra setup beyond mode 1) |
+| **Conversational queries** | Keep Claude Desktop, Cursor, or Codex connected — ask natural-language questions about live data at any time |
 | **MCP-backed live dashboards** | A running dashboard that routes every data fetch through the MCP proxy at runtime (experimental) |
 
 ---
@@ -49,9 +56,23 @@ http://[HOST]:[REST_PORT]/mcp/sse
 |---|---|
 | Claude Desktop | ✅ |
 | Claude.ai (web) | ✅ |
+| Cursor | ✅ |
+| Codex | ✅ |
 | Base44 | ✅ |
-| Cursor | 🔜 Planned |
-| Continue.dev | 🔜 Planned |
+
+---
+
+## Find the AnyLog node address
+
+Cursor and Codex examples use the node's internal IP and REST port. On a local demo that port is often `32149`.
+
+```bash
+python3 -c "import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.connect(('8.8.8.8',80)); print(s.getsockname()[0]); s.close()"
+```
+
+Example output: `192.168.0.140`
+
+Use that address in the MCP URL, for example `http://192.168.0.140:32149/mcp/sse`.
 
 ---
 
@@ -131,7 +152,7 @@ In a new conversation:
 What databases are available on this AnyLog network?
 ```
 
-Claude calls `listNetworkDatabases` and returns a live list from your network.
+Claude calls `listNetworkDatabases` and returns a live list from your network. The full tool catalog is in [MCP tools](#mcp-tools).
 
 ### Connecting multiple nodes
 
@@ -153,6 +174,367 @@ Add one entry per node — each gets its own key:
   }
 }
 ```
+
+---
+
+## Setup — Cursor
+
+Cursor can connect to AnyLog over the SSE URL. Replace `<Internal-Network-IP>` and the REST port with the values for your node.
+
+1. Open Cursor.
+2. Give Cursor this prompt:
+
+```
+Add an MCP server named anylog using the URL http://<Internal-Network-IP>:32149/mcp/sse.
+```
+
+3. Confirm the server is enabled, then ask:
+
+```
+What databases are available on this AnyLog network?
+```
+
+You can also add the same server in `mcp.json`. Use `~/.cursor/mcp.json` for every project, or `.cursor/mcp.json` in one project:
+
+```json
+{
+  "mcpServers": {
+    "anylog": {
+      "url": "http://192.168.0.140:32149/mcp/sse"
+    }
+  }
+}
+```
+
+If a direct URL connection fails, Cursor can use the same `mcp-proxy` bridge as Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "anylog": {
+      "command": "/usr/local/bin/mcp-proxy",
+      "args": ["http://192.168.0.140:32149/mcp/sse"],
+      "env": {}
+    }
+  }
+}
+```
+
+---
+
+## Setup — Codex
+
+Codex connects to AnyLog as a remote MCP server.
+
+1. Open Codex.
+2. Go to **Settings → Plugins → Add → Add MCP Server**.
+3. Choose transport **Streamable HTTP**.
+4. Enter the URL `http://<Internal-Network-IP>:32149/mcp/sse`.
+5. Save the server.
+
+Codex stores the server in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.anylog]
+enabled = true
+url = "http://192.168.0.140:32149/mcp/sse"
+```
+
+The Streamable HTTP path on the AnyLog node is `/mcp`. To use that transport path directly:
+
+```toml
+[mcp_servers.anylog]
+enabled = true
+url = "http://192.168.0.140:32149/mcp"
+```
+
+After saving, ask:
+
+```
+What databases are available on this AnyLog network?
+```
+
+---
+
+## MCP tools
+
+AnyLog MCP currently exposes **19 tools** on both `/mcp/sse` and `/mcp`. Most tools accept `mode` (`execute`, `http`, `post`, `curl`, `cli`) and optional `target_node`. Agents should use `mode="execute"` to run a tool and process the result.
+
+Use the other modes when the user asks for a generated call:
+
+| `mode` | Result |
+|---|---|
+| `execute` | Runs the command and returns the live result. Default for agents. |
+| `curl` | Returns a cURL command, including proxy-based dashboard calls. |
+| `http` | Returns a direct HTTP URL with headers embedded, callable from a browser. |
+| `post` | Returns a JSON dict for a browser `POST` body. |
+| `cli` | Returns native AnyLog command text for a human operator. |
+
+`listNetworkConnections` is the exception: it has no `mode` parameter.
+
+### Common parameters
+
+| Parameter | Used by | Meaning |
+|---|---|---|
+| `mode` | Most tools | How the command is processed. Agents should use `execute`. |
+| `target_node` | Most tools | REST address (`IP:REST_PORT`) of the node that should receive `http`, `post`, or `curl` output. Ignored for `execute` and `cli`. |
+| `nodes` | `monitorNodes`, `listNetworkConnections` | Internal AnyLog `IP:TCP_PORT` address or comma-separated list. |
+| `data_nodes` | `executeQuery`, `queryWithIncrement` | Optional operator nodes that host the data. Omit by default. |
+
+`target_node` uses the REST interface. `nodes` and `data_nodes` use the internal AnyLog TCP address. Discover TCP addresses with `getNodesList` or `getClusterNodeMapping`. Discover REST addresses with `listNetworkConnections`.
+
+### Recommended flows
+
+**Data discovery and query**
+
+1. `listNetworkDatabases`
+2. `listTables`
+3. `listColumns`
+4. `executeQuery` or `queryWithIncrement`
+
+**UNS lookup**
+
+1. `getRootPolicies`
+2. `getPolicyChildren` until the target asset is found
+3. Extract `dbms`, `table`, and optional `where`
+4. Query the table
+5. Use `getUNSDependencies` if the same object appears in more than one branch
+
+When the user asks about assets, devices, or sensors, start with the UNS lookup so table and column names come from metadata.
+
+**Network health**
+
+1. `checkStatus` for the MCP server node
+2. `getNodesList` for registered nodes
+3. `monitorNodes` with `status_type="status"`
+
+### Tool index
+
+| Group | Tools |
+|---|---|
+| Node and network | `checkStatus`, `getNodesList`, `monitorNodes`, `listNetworkConnections`, `getClusterNodeMapping`, `dataLocation` |
+| Data discovery | `listNetworkDatabases`, `listTables`, `listColumns` |
+| Query | `executeQuery`, `queryWithIncrement` |
+| Blockchain and UNS | `listPolicyTypes`, `listPolicies`, `getRootPolicies`, `getPolicyChildren`, `getUNSDependencies` |
+| CLI help | `listCommandsIndex`, `listCommandsByIndex`, `helpCommand` |
+
+---
+
+## MCP tool reference
+
+### Node and network
+
+#### `checkStatus`
+
+Checks the status of the node that is serving the MCP client.
+
+- Required: `mode`
+- Returns node identity, running state, profiling flag, and uptime
+- Native command: `get status where format = mcp`
+
+#### `getNodesList`
+
+Lists master, query, and operator nodes in the network.
+
+- Required: `mode`
+- Returns policy type, node name, IP, and port
+- Use this to discover internal AnyLog `IP:TCP_PORT` addresses for `nodes` and `data_nodes`
+- Native command: `blockchain get (master, query, operator) bring.json [*] [*][name] [*][ip] [*][port]`
+
+#### `monitorNodes`
+
+Returns status, resources, version, or CPU usage for one or more nodes.
+
+- Required: `status_type`, `mode`
+- Optional: `nodes`
+- `status_type`: `status`, `resources`, `version`, `cpu`
+- Omit `nodes` to query all registered nodes
+- `nodes` uses internal AnyLog addresses, for example `192.168.0.140:32148`
+- `"Not responding"` is a per-node availability result. The tool call itself can still succeed.
+
+#### `listNetworkConnections`
+
+Returns the external connections of a node: TCP, REST, and messaging.
+
+- Optional: `nodes`
+- TCP is the AnyLog protocol address, REST is the third-party HTTP address, Messaging is the broker address
+- If `nodes` is omitted, the command runs on the MCP server node
+- Native command: `get connections where format = json`
+
+#### `getClusterNodeMapping`
+
+Returns a hierarchical map of company → database → table → cluster → physical node.
+
+- Required: `mode`
+- Optional filters: `company`, `dbms`, `table`
+- Includes node IP:Port and whether each cluster and node is active
+- Use this when you need to know which operator nodes host specific data
+- Native command: `get data nodes where format = json`, with optional `company`, `dbms`, and `table` filters
+
+#### `dataLocation`
+
+Informational lookup of which operator nodes host data for a database and table.
+
+- Required: `mode`
+- Optional: `dbms`, `table` (`*` or omit to inspect all)
+- AnyLog already routes queries to the nodes that host the data
+- Use it when the user asks where data is stored or wants to restrict an operation to specific nodes
+- Native command: `get data nodes where dbms = <dbms> and table = <table> and format = json`
+
+### Data discovery
+
+#### `listNetworkDatabases`
+
+Entry point for discovering what data exists.
+
+- Required: `mode`
+- Returns a JSON array of database names, for example `["video", "mydb"]`
+- Next step: `listTables` for each database
+- Native command: `blockchain get table bring.list.unique [*][dbms]`
+
+#### `listTables`
+
+Lists table names for one database.
+
+- Required: `dbms`, `mode`
+- Returns a JSON array of table names
+- Next step: `listColumns` when column definitions are needed
+- Native command: `blockchain get table where dbms = <dbms> bring.list.unique [*][name]`
+
+#### `listColumns`
+
+Returns column definitions for one table.
+
+- Required: `dbms`, `table`, `mode`
+- Returns objects with `name` and `type`
+- Use this to find the timestamp column before freshness or increment queries
+- Native command: `get columns where dbms = <dbms> and table = <table> and format = mcp and sys_col = false`
+
+### Query
+
+#### `executeQuery`
+
+Runs a SQL query on the AnyLog network.
+
+- Required: `dbms`, `sql`, `mode`
+- Optional: `data_nodes`
+- By default the query is distributed to all operator nodes that host the table
+- Query one table only. Nested queries and JOINs are not supported
+- Supported aggregates: `MIN`, `MAX`, `AVG`, `SUM`, `COUNT(column)`, `COUNT(*)`
+- Aggregate functions take a column name. Conditional aggregation and computed expressions inside aggregates are not supported
+- To count rows that match a condition, put the condition in `WHERE` and use `COUNT(*)`
+- Time filters should use `NOW() - N hours/days/minutes`
+- PostgreSQL `INTERVAL` syntax is not supported
+- If the SELECT list mixes non-aggregated columns and aggregates, `GROUP BY` is required. Omitting `GROUP BY` in that case can return incorrect results without an error
+- Use this for raw rows or queries with no time interval
+- If a UNS `where` attribute is present on the target asset, include it in the SQL `WHERE` clause
+
+Example:
+
+```sql
+SELECT monitor_id, AVG(c_current) AS avg_c_current, COUNT(*) AS sample_count
+FROM pp_pm
+WHERE monitor_id = 'BCT' AND timestamp >= NOW() - 5 minutes
+GROUP BY monitor_id
+```
+
+#### `queryWithIncrement`
+
+Runs a time-bucketed aggregate query.
+
+- Required: `dbms`, `table`, `intervalLength`, `timeColumn`, `projections`, `startTime`, `endTime`, `mode`
+- Optional: `timeUnit`, `data_nodes`
+- Prefer this over `executeQuery` for hourly averages, daily min/max, per-minute counts, and similar interval queries
+- `intervalLength` can be an integer with `timeUnit`, or a string such as `"5 minutes"`, `"3 seconds"`, or `"2 days"`
+- `timeUnit` is required when `intervalLength` is an integer, and optional when `intervalLength` already includes the unit
+- Supported units: `second`, `minute`, `hour`, `day`, `week`, `month`, `year`
+- `projections` is an array of aggregate expressions with real column names, for example `["avg(value)", "min(value)", "max(value)"]`
+- Pass `startTime` and `endTime` as raw strings: `YYYY-MM-DD`, `YYYY-MM-DD HH:MM:SS`, ISO 8601, or `NOW()` expressions
+- Pass those time values without SQL quote characters
+- The server quotes absolute times in SQL. Relative `NOW()` expressions stay unquoted
+- Start is inclusive (`>=`). End is exclusive (`<`)
+- To include December 19 through December 22 in full, use `startTime="2026-12-19"` and `endTime="2026-12-23"`
+
+### Blockchain and UNS
+
+#### `listPolicyTypes`
+
+Returns the unique policy types stored in the blockchain.
+
+- Required: `mode`
+- Typical types include `master`, `query`, `operator`, `publisher`, `table`, `object`, and `uns`
+- Use the returned values as `policyType` for `listPolicies`
+- Native command: `blockchain get * bring.unique.json [*]`
+
+#### `listPolicies`
+
+Returns blockchain policies of one type.
+
+- Required: `policyType`, `mode`
+- Optional: `whereCond`
+- Covers infrastructure policies, table policies, UNS policies, and other metadata
+- `whereCond` format: `attribute = value`, with `and` / `or` for multiple conditions
+- Wrap values that contain spaces in double quotes, for example `name = "enterprise c"`
+- Native command: `blockchain get <policyType> where <whereCond>`
+
+#### `getRootPolicies`
+
+Step 1 of UNS / policy traversal.
+
+- Required: `mode`
+- Returns top-level roots, including UNS roots with policy type `uns`
+- Use the returned `id` with `getPolicyChildren`
+- Native command: `blockchain get root policies exclude cluster`
+
+#### `getPolicyChildren`
+
+Step 2 of UNS / policy traversal.
+
+- Required: `whereCond`, `mode`
+- Optional: `policyType` (defaults to all types)
+- Returns the immediate children of the matching parent
+- Repeat until the target asset is found
+- Leaf nodes may contain `dbms`, `table`, and `where` for `executeQuery`
+- Native command: `blockchain get <policyType> where <whereCond> bring.json.children`
+
+#### `getUNSDependencies`
+
+Returns every UNS path that reaches one object.
+
+- Required: `id`, `mode`
+- `id` is the object policy id
+- Result includes the object policy and a `paths` map
+- Each `paths` key is the id of a policy that references the object. Each value is the chain of policies from a root down to that node
+- Use this when an object is shared across multiple UNS branches
+- `getRootPolicies` + `getPolicyChildren` finds one branch; this tool finds every branch
+- Native command: `blockchain get object where id = <id> bring.paths`
+
+### CLI help
+
+These tools return native AnyLog CLI help for a human operator. Use the structured MCP tools above for discovery, planning, and data retrieval.
+
+#### `listCommandsIndex`
+
+Returns native CLI help-topic keys.
+
+- Required: `mode`
+- Examples of keys: `blockchain`, `query`, `aggregations`, `video`
+- Native command: `help index where format = mcp`
+
+#### `listCommandsByIndex`
+
+Returns native CLI commands for one help-topic key.
+
+- Required: `key`, `mode`
+- Native command: `help index <key> where format = mcp`
+
+#### `helpCommand`
+
+Returns usage, explanation, examples, and documentation for one native CLI command.
+
+- Required: `command`, `mode`
+- Example: `command="get status"`
+- Native command: `help <command> where format = mcp`
 
 ---
 
@@ -382,13 +764,16 @@ Use the `prompts/base44.md` template from the MCP-Examples repo.
 
 ## Troubleshooting
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| `Failed to fetch` / CORS error in browser | Node not returning CORS headers | Switch to nginx or Flask proxy mode, or use `AnyLog-Agent` as a body key for direct POST |
+| Symptom                                                                   | Cause                                                             | Fix                                                                                                                                            |
+|---------------------------------------------------------------------------|-------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| Cursor or Codex cannot reach AnyLog MCP                                   | Wrong host, REST port, or MCP path                                | Use the node REST address and include `/mcp/sse` or `/mcp`                                                                                     |
+| Claude cannot reach AnyLog MCP                                            | Claude does not dynamically connect to MCP servers                | Force quit Claude and reopen the Desktop application                                                                                           |
+| `Failed to fetch` / CORS error in browser                                 | Node not returning CORS headers                                   | Switch to nginx or Flask proxy mode, or use `AnyLog-Agent` as a body key for direct POST                                                       |
 | Preflight (`OPTIONS`) blocked — `No 'Access-Control-Allow-Origin' header` | Browser triggered CORS preflight due to reserved header or method | Use `AnyLog-Agent` instead of `User-Agent` in the POST body; ensure node whitelists `Access-Control-Allow-Headers: AnyLog-Agent, Content-Type` |
-| All MCP tool calls fail silently | Missing `/mcp/sse` suffix in config | Verify the full URL: `http://HOST:PORT/mcp/sse` |
-| CORS banner persists after switching proxy mode | Stale state | Click ↻ Refresh — clears on next successful fetch |
-| `Is a directory` error on proxy startup | Docker created config as a directory | `docker compose down && rm -rf nginx.conf`, recreate as file |
-| `502 Bad Gateway` from nginx | nginx can't reach AnyLog node | Check `ANYLOG_NODE_URL`; on Windows use `host.docker.internal` |
-| SQL queries return empty, status works | Missing `destination: "network"` | Add `"destination": "network"` to SQL request body |
-| MCP tools not visible in Claude Desktop | Config not loaded | Quit and fully reopen Claude Desktop |
+| All MCP tool calls fail silently                                          | Missing MCP path in config                                        | SSE clients: `http://HOST:PORT/mcp/sse`. Streamable HTTP clients: `http://HOST:PORT/mcp`                                                       |
+| CORS banner persists after switching proxy mode                           | Stale state                                                       | Click ↻ Refresh — clears on next successful fetch                                                                                              |
+| `Is a directory` error on proxy startup                                   | Docker created config as a directory                              | `docker compose down && rm -rf nginx.conf`, recreate as file                                                                                   |
+| `502 Bad Gateway` from nginx                                              | nginx can't reach AnyLog node                                     | Check `ANYLOG_NODE_URL`; on Windows use `host.docker.internal`                                                                                 |
+| SQL queries return empty, status works                                    | Missing `destination: "network"`                                  | Add `"destination": "network"` to SQL request body                                                                                             |
+| MCP tools not visible in Claude Desktop                                   | Config not loaded                                                 | Quit and fully reopen Claude Desktop                                                                                                           |
+| Codex Streamable HTTP tools fail on `/mcp/sse`                            | Client is using the Streamable HTTP transport                     | Point Codex at `http://HOST:PORT/mcp`                                                                                                          |
