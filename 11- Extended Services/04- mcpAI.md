@@ -9,6 +9,7 @@ layout: page
  **Date**   | **Name**       | **Change**       | **Version** |
  |------------|----------------|------------------|----------|
  |            |                |                  |          |
+ | 2026-12-21 |                | added getExternalDatabases, getLocalDbmsSchema, and getLocalResultSet |  |
  | 2026-12-21 |                | added Cursor and Codex MCP setup from the AnyLog MCP tutorial |  |
  | 2026-12-21 |                | added MCP tool catalog, dual endpoints, common parameters, and recommended flows |  |
  | 2026-07-20 | Eric Aquaronne | added change log | 2.0.2606 |
@@ -20,7 +21,7 @@ Every AnyLog query node exposes a **Model Context Protocol (MCP) server** that g
 
 A walkthrough that publishes demo data and connects Claude, Cursor, and Codex is in <a href="https://medium.com/anylog-network/how-anylogs-mcp-server-gives-ai-agents-the-plant-context-to-get-the-answer-right-the-first-time-146fd731f135" target="_blank">How AnyLog’s MCP server gives AI agents the plant context to get the answer right the first time</a>.
 
-The server currently exposes **19 tools** for node health, data discovery, SQL queries, blockchain/UNS metadata, and CLI help. Agents should call tools with `mode="execute"`.
+The server currently exposes **22 tools** for node health, data discovery, SQL queries, external databases, blockchain/UNS metadata, and CLI help. Agents should call tools with `mode="execute"`.
 
 > **Prerequisite:** The query node must have `SYSTEM_QUERY=true` and `ENABLE_MCP=true` set in `node_configs.env`, and the 
 > REST service must be running. See <a href="{{ '/docs/deployment-scripts//#southbound--data-ingestion-all-off-by-default' | relative_url }}">Deployment Scripts</a>.
@@ -29,7 +30,7 @@ The server currently exposes **19 tools** for node health, data discovery, SQL q
 
 ## MCP endpoints
 
-Every query node exposes the same 19 tools on two MCP paths:
+Every query node exposes the same 22 tools on two MCP paths:
 
 | Path | Transport | Typical clients |
 |---|---|---|
@@ -258,7 +259,7 @@ What databases are available on this AnyLog network?
 
 ## MCP tools
 
-AnyLog MCP currently exposes **19 tools** on both `/mcp/sse` and `/mcp`. Most tools accept `mode` (`execute`, `http`, `post`, `curl`, `cli`) and optional `target_node`. Agents should use `mode="execute"` to run a tool and process the result.
+AnyLog MCP currently exposes **22 tools** on both `/mcp/sse` and `/mcp`. Most tools accept `mode` (`execute`, `http`, `post`, `curl`, `cli`) and optional `target_node`. Agents should use `mode="execute"` to run a tool and process the result.
 
 Use the other modes when the user asks for a generated call:
 
@@ -280,17 +281,31 @@ Use the other modes when the user asks for a generated call:
 | `target_node` | Most tools | REST address (`IP:REST_PORT`) of the node that should receive `http`, `post`, or `curl` output. Ignored for `execute` and `cli`. |
 | `nodes` | `monitorNodes`, `listNetworkConnections` | Internal AnyLog `IP:TCP_PORT` address or comma-separated list. |
 | `data_nodes` | `executeQuery`, `queryWithIncrement` | Optional operator nodes that host the data. Omit by default. |
+| `logical_dbms` | `getLocalDbmsSchema`, `getLocalResultSet` | Logical database name on the AnyLog node that holds the external connection. |
+| `ip`, `port` | `getLocalDbmsSchema`, `getLocalResultSet` | AnyLog node TCP address from the `external_dbms` policy. |
+| `query` | `getLocalResultSet` | SQL to run on the external database. Pass it without surrounding double quotes. |
+| `whereCond` | `getExternalDatabases`, `listPolicies`, `getPolicyChildren` | Policy filter. Optional for `getExternalDatabases` and `listPolicies`. Required for `getPolicyChildren`. Example: `type = erp`. |
 
-`target_node` uses the REST interface. `nodes` and `data_nodes` use the internal AnyLog TCP address. Discover TCP addresses with `getNodesList` or `getClusterNodeMapping`. Discover REST addresses with `listNetworkConnections`.
+`target_node` uses the REST interface. `nodes`, `data_nodes`, and the `ip`/`port` pair from an `external_dbms` policy use the internal AnyLog TCP address. Discover TCP addresses with `getNodesList` or `getClusterNodeMapping`. Discover REST addresses with `listNetworkConnections`. Discover external-database TCP addresses with `getExternalDatabases`.
 
 ### Recommended flows
 
 **Data discovery and query**
 
+Use this flow for databases created during AnyLog ingestion.
+
 1. `listNetworkDatabases`
 2. `listTables`
 3. `listColumns`
 4. `executeQuery` or `queryWithIncrement`
+
+**External databases**
+
+Use this flow for databases that AnyLog connects to, such as ERP or other enterprise systems.
+
+1. `getExternalDatabases`
+2. `getLocalDbmsSchema`
+3. `getLocalResultSet`
 
 **UNS lookup**
 
@@ -315,6 +330,7 @@ When the user asks about assets, devices, or sensors, start with the UNS lookup 
 | Node and network | `checkStatus`, `getNodesList`, `monitorNodes`, `listNetworkConnections`, `getClusterNodeMapping`, `dataLocation` |
 | Data discovery | `listNetworkDatabases`, `listTables`, `listColumns` |
 | Query | `executeQuery`, `queryWithIncrement` |
+| External databases | `getExternalDatabases`, `getLocalDbmsSchema`, `getLocalResultSet` |
 | Blockchain and UNS | `listPolicyTypes`, `listPolicies`, `getRootPolicies`, `getPolicyChildren`, `getUNSDependencies` |
 | CLI help | `listCommandsIndex`, `listCommandsByIndex`, `helpCommand` |
 
@@ -385,7 +401,7 @@ Informational lookup of which operator nodes host data for a database and table.
 
 #### `listNetworkDatabases`
 
-Entry point for discovering what data exists.
+Entry point for discovering databases created during AnyLog ingestion. For databases that AnyLog connects to, start with `getExternalDatabases`.
 
 - Required: `mode`
 - Returns a JSON array of database names, for example `["video", "mydb"]`
@@ -399,6 +415,7 @@ Lists table names for one database.
 - Required: `dbms`, `mode`
 - Returns a JSON array of table names
 - Next step: `listColumns` when column definitions are needed
+- For an external database, use `getLocalDbmsSchema`
 - Native command: `blockchain get table where dbms = <dbms> bring.list.unique [*][name]`
 
 #### `listColumns`
@@ -408,6 +425,7 @@ Returns column definitions for one table.
 - Required: `dbms`, `table`, `mode`
 - Returns objects with `name` and `type`
 - Use this to find the timestamp column before freshness or increment queries
+- For an external database, use `getLocalDbmsSchema`
 - Native command: `get columns where dbms = <dbms> and table = <table> and format = mcp and sys_col = false`
 
 ### Query
@@ -428,6 +446,7 @@ Runs a SQL query on the AnyLog network.
 - If the SELECT list mixes non-aggregated columns and aggregates, `GROUP BY` is required. Omitting `GROUP BY` in that case can return incorrect results without an error
 - Use this for raw rows or queries with no time interval
 - If a UNS `where` attribute is present on the target asset, include it in the SQL `WHERE` clause
+- For an external database, use `getLocalResultSet`
 
 Example:
 
@@ -454,6 +473,69 @@ Runs a time-bucketed aggregate query.
 - The server quotes absolute times in SQL. Relative `NOW()` expressions stay unquoted
 - Start is inclusive (`>=`). End is exclusive (`<`)
 - To include December 19 through December 22 in full, use `startTime="2026-12-19"` and `endTime="2026-12-23"`
+
+### External databases
+
+These tools query databases that AnyLog connects to, rather than databases created during ingestion. Use them in this order: `getExternalDatabases`, `getLocalDbmsSchema`, `getLocalResultSet`.
+
+#### `getExternalDatabases`
+
+Reads `external_dbms` policies from the blockchain.
+
+- Required: `mode`
+- Optional: `whereCond`
+- Omit `whereCond` to list every external database
+- Filter on `name`, `type`, `dbms_type`, `logical_dbms`, `ip`, `port`, `description`, `category`, or `company`
+- Combine filters with `and` or `or`. Quote values that contain spaces
+- Example: `whereCond` = `type = erp`
+- Each policy names the AnyLog node (`ip` and `port`) and the logical database on that node (`logical_dbms`)
+- Those addresses are the node's TCP address, not the database host and not the REST port
+- Use `description` and `category` to pick databases that match the question
+- Next step: pass `logical_dbms`, `ip`, and `port` to `getLocalDbmsSchema`
+- Native command: `blockchain get external_dbms`, or `blockchain get external_dbms where <whereCond>`
+
+#### `getLocalDbmsSchema`
+
+Returns the schemas, tables, and columns available on one external database connection.
+
+- Required: `logical_dbms`, `ip`, `port`, `mode`
+- Take `logical_dbms`, `ip`, and `port` from an `external_dbms` policy
+- `logical_dbms` is the database name on the AnyLog node at `ip:port`
+- Use this for an external database. `listTables` and `listColumns` cover databases created during ingestion
+- Use the returned schema to build the SQL for `getLocalResultSet`
+- Native command:
+
+```text
+run client (ip:port) get local dbms schema where dbms = logical_dbms
+```
+
+#### `getLocalResultSet`
+
+Runs a SQL query on one external database connection.
+
+- Required: `logical_dbms`, `ip`, `port`, `query`, `mode`
+- Use the same `logical_dbms`, `ip`, and `port` values from the `external_dbms` policy
+- Query tables and columns returned by `getLocalDbmsSchema`
+- Pass the SQL without surrounding double quotes
+- Use single quotes for string literals
+- Use this for an external database. `executeQuery` distributes a network query over ingested AnyLog tables
+- Prefer compact queries
+- If a result is blank, check the SQL and parameters, then retry with a smaller equivalent query or a small batch before concluding the feature is unsupported
+- Native command:
+
+```text
+run client (ip:port) get local result set where dbms = logical_dbms and query = "sql"
+```
+
+Example `query` values:
+
+```sql
+select current_database()
+```
+
+```sql
+select count(*) from erp.orders
+```
 
 ### Blockchain and UNS
 
@@ -775,5 +857,6 @@ Use the `prompts/base44.md` template from the MCP-Examples repo.
 | `Is a directory` error on proxy startup                                   | Docker created config as a directory                              | `docker compose down && rm -rf nginx.conf`, recreate as file                                                                                   |
 | `502 Bad Gateway` from nginx                                              | nginx can't reach AnyLog node                                     | Check `ANYLOG_NODE_URL`; on Windows use `host.docker.internal`                                                                                 |
 | SQL queries return empty, status works                                    | Missing `destination: "network"`                                  | Add `"destination": "network"` to SQL request body                                                                                             |
+| External database query returns a blank result                            | SQL, connection fields, or result size                            | Confirm `logical_dbms`, `ip`, and `port` from `getExternalDatabases`, check the SQL, then retry with a smaller equivalent query                 |
 | MCP tools not visible in Claude Desktop                                   | Config not loaded                                                 | Quit and fully reopen Claude Desktop                                                                                                           |
 | Codex Streamable HTTP tools fail on `/mcp/sse`                            | Client is using the Streamable HTTP transport                     | Point Codex at `http://HOST:PORT/mcp`                                                                                                          |

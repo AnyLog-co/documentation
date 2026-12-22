@@ -27,6 +27,7 @@ layout: page
     - 2026-08-05 | Ori Shadmon | enhanced partitioning comment to support aggregation logic 
  **Date**   | **Name**       | **Change** | **Version** |
  |------------|----------------|------------|----------|
+ | 2026-12-21 | Roy Shadmon    | Documented `connect dbms` options `read_only`, `comment`, and `db_name`, and the `get databases` columns those options produce (`Physical DBMS`, `access_mode`, `Comment`) | |
  | 2026-07-28 | Ori Shadmon    | Fixed a direct contradiction in "Drop a partition": one sentence said it drops only the single oldest partition, another said it drops all but the newest. Confirmed behavior is all-but-newest; rewrote to state that consistently and added a warning since running it unqualified (no `keep`) can remove a lot of history at once. Also flagged a mismatch between the drop-by-name example's partition (hourly, `insert_timestamp`) and this doc's own earlier partitioning example for the same table (daily, `timestamp`) | |
  | 2026-07-28 | Ori Shadmon    | Fixed "PostgresSQL" → "PostgreSQL", "Commends" → "Commands", stray backslash artifact, and several typos (actaully/persistance/separetly/e-defined). Standardized `{keep=X}` optional-parameter notation to match the square-bracket convention used elsewhere | |
  | 2026-07-20 | Eric Aquaronne | added change log | 2.0.2606 |
@@ -65,35 +66,39 @@ With that said, small devices that are able to run AnyLog but not Postgres can u
 ## Database Commands
 
 When defining a database connection, there's no need to pre-create the logical database outside of AnyLog.
-In Postgres (and other actual databases) AnyLog is able to pre-connect to the "postgres" db and automatically create
-the new logical database. While with SQLite, the system automatically creates a new file for the database under
-`!dbms_dir`.
+If `db_name` is omitted, Postgres uses the logical name and creates that database when it does not exist.
+With SQLite, the system automatically creates a new file for the database under `!dbms_dir`.
+A connection opened with `read_only = true` does not create a missing Postgres database.
 
 Disconnecting & Dropping database(s) works the same way but from the other direction. This means that AnyLog is also
 intelligent enough to tell you "this db is being used" and blocks the user from actually dropping the database.
 
 > Warning, when connecting to a database that's not file-based, the user credentials being used to connect need to have
-> the proper read/write permissions.
+> the proper permissions. Read/write connections need write access. A `read_only = true` connection needs read access.
 
 * Connect to Database - `connect dbms` associates a logical database name with a physical database. Different physical 
 databases need different connection details, all supplied as options on the same command:
 
-| Option | Description |
-|---|---|
-| `[db name]` | The logical name of the database |
-| `type` | Physical database: `sqlite`, `psql`, or `pi` (PI System/OSIsoft historian — confirm current support before relying on this; not otherwise documented in this tree) |
+| Option              | Description |
+|---------------------|---|
+| `[logical_db_name]` | The logical AnyLog name of the database. Later commands such as `sql` and `disconnect dbms` use this name |
+| `type`              | Physical database: `sqlite`, `psql`, or `pi` (PI System/OSIsoft historian — confirm current support before relying on this; not otherwise documented in this tree) |
 | `user` / `password` | Credentials recognized by the physical database |
-| `ip` / `port` | Physical database's network location |
-| `memory` | If `true`, tables are kept in RAM rather than on disk (SQLite only — not supported by PostgreSQL) |
-| `connection` | A raw database connection string, as an alternative to the individual fields above |
-| `autocommit` | If `false`, groups multiple statements into a single transaction |
-| `unlog` | If `true`, skips writing changes to the write-ahead log — faster inserts, at the cost of durability on failure |
+| `ip` / `port`       | Physical database's network location |
+| `memory`            | If `true`, tables are kept in RAM rather than on disk (SQLite only — not supported by PostgreSQL) |
+| `connection`        | A raw database connection string, as an alternative to the individual fields above |
+| `autocommit`        | If `false`, groups multiple statements into a single transaction |
+| `unlog`             | If `true`, skips writing changes to the write-ahead log — faster inserts, at the cost of durability on failure |
+| `read_only`         | If `true`, marks the connection as read-only. Default is `false`. For Postgres this skips write setup such as `CREATE EXTENSION`, and a failed connect does not try to create the database |
+| `comment`           | Optional note stored with the connection and shown by `get databases` |
+| `db_name`           | Physical Postgres database. If omitted, Postgres uses the logical name and creates that database when it does not exist. With `db_name`, more than one logical connection can open the same physical database |
 
 > Notes:
 > - For SQLite, the logical name can include a path to control where the data is kept; otherwise it's placed
 >  under the default location (`!dbms_dir`).
 > - `unlog = true` is recommended for `system_query` (below), since query results there are disposable — but not
 >  for your actual user data.
+> - The name after `connect dbms` is the logical AnyLog name. `db_name` is the physical Postgres database.
 
 ```anylog
 connect dbms [logical-name] where type = [sqlite|psql] and [options]
@@ -107,11 +112,43 @@ connect dbms my_data where type = sqlite and memory = true    # in-memory only
 # PostgreSQL 
 
 connect dbms my_data where type = psql and user = anylog and password = demo and ip = 127.0.0.1 and port = 5432
+
+# Read-only Postgres connection to an existing physical database
+connect dbms proveit_erp where type = psql and user = anylog and password = demo and ip = db.example.com and port = 5432 and db_name = erp and read_only = true and comment = "ProveIt ERP replica"
 ```
 
 * Verify connection
+
+`get databases` lists every database connected on the node:
+
 ```anylog
-get databases                               # list all connected databases
+get databases
+```
+
+| Column | Description |
+|---|---|
+| `Logical DBMS` | The AnyLog name from `connect dbms` |
+| `Physical DBMS` | The Postgres database that was opened or created. Blank for other engines |
+| `Owner` | `system` or `user` |
+| `IP:Port` | Database host and port, or `Local` for SQLite |
+| `Configuration` | Connection settings such as autocommit and fsync. Read-only Postgres connections also show `Read Only` |
+| `Storage` | `Persistent`, `MEMORY`, or the SQLite file path |
+| `access_mode` | `read/write` by default, and `read` when the connection was opened with `read_only = true` |
+| `Comment` | The optional `comment` from `connect dbms`. This is the rightmost column |
+
+Example output after the connections above, plus the node's system databases:
+
+```
+Active DBMS Connections
+Logical DBMS  Physical DBMS  Owner   IP:Port              Configuration                                 Storage     access_mode  Comment
+------------  -------------  ------  -------------------  --------------------------------------------  ----------  -----------  -------------------
+almgm         almgm          system  127.0.0.1:5432       Autocommit On, Fsync on                       Persistent  read/write
+my_data       my_data        user    127.0.0.1:5432       Autocommit On, Fsync on                       Persistent  read/write
+my_erp        erp            user    db.example.com:5432  Autocommit On, Read Only, Fsync on            Persistent  read         ProveIt ERP replica
+system_query                 system  Local                Autocommit On, RAM, Fsync full (after write)  MEMORY      read/write
+```
+
+```anylog
 get tables where dbms = my_data            # list tables in a database
 get columns where dbms = my_data and table = my_table   # list columns
 ```
