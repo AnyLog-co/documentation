@@ -114,8 +114,10 @@ connect dbms my_data where type = sqlite and memory = true    # in-memory only
 connect dbms my_data where type = psql and user = anylog and password = demo and ip = 127.0.0.1 and port = 5432
 
 # Read-only Postgres connection to an existing physical database
-connect dbms proveit_erp where type = psql and user = anylog and password = demo and ip = db.example.com and port = 5432 and db_name = erp and read_only = true and comment = "ProveIt ERP replica"
+connect dbms company_erp where type = psql and user = anylog and password = demo and ip = db.example.com and port = 5432 and db_name = erp and read_only = true and comment = "Company ERP replica"
 ```
+
+To publish that connection and query it from other nodes, REST, or MCP, see [Connecting to an External Database](./06-%20Connecting-External-Database.md).
 
 * Verify connection
 
@@ -144,7 +146,7 @@ Logical DBMS  Physical DBMS  Owner   IP:Port              Configuration         
 ------------  -------------  ------  -------------------  --------------------------------------------  ----------  -----------  -------------------
 almgm         almgm          system  127.0.0.1:5432       Autocommit On, Fsync on                       Persistent  read/write
 my_data       my_data        user    127.0.0.1:5432       Autocommit On, Fsync on                       Persistent  read/write
-my_erp        erp            user    db.example.com:5432  Autocommit On, Read Only, Fsync on            Persistent  read         ProveIt ERP replica
+company_erp   erp            user    db.example.com:5432  Autocommit On, Read Only, Fsync on            Persistent  read         Company ERP replica
 system_query                 system  Local                Autocommit On, RAM, Fsync full (after write)  MEMORY      read/write
 ```
 

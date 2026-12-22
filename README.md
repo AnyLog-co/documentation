@@ -178,6 +178,7 @@ Official URL: http://docs.anylog.network/
     - [NoSQL (MongoDB).md](09-%20Data%20Management/02-1%20Databases/03-%20NoSQL%20%28MongoDB%29.md)
     - [Bucket Storage.md](09-%20Data%20Management/02-1%20Databases/04-%20Bucket%20Storage.md)
     - [MilvusDB.md](09-%20Data%20Management/02-1%20Databases/05-%20MilvusDB.md)
+    - [Connecting-External-Database.md](09-%20Data%20Management/02-1%20Databases/06-%20Connecting-External-Database.md)
   - [2 Data Aggregations.md](09-%20Data%20Management/02-2%20Data%20Aggregations.md)
   - [High Availability.md](09-%20Data%20Management/03-%20High%20Availability.md)
   - [1 HA Support.md](09-%20Data%20Management/03-1%20HA%20Support.md)
