@@ -12,9 +12,12 @@ source_path: "Policy-Based Users and Keys — Example.md"
 - 2026-07-14 | Split out into its own standalone example file, as the sample logic for policy-based users/keys
               referenced from Securing the Network (overview) and Authentication (implementation reference).
               Internal links updated to match the new location alongside 01- Authentication.md.
+- 2026-12-24 | Marked TPM-based and key-based security as beta and recommended user authentication.
 -->
 
 # Policy-Based Users and Keys — Example
+
+> **Note:** TPM-based security is in beta. It is available, but not ready. Use [user authentication](01-%20Authentication.md#user-authentication) for current deployments.
 
 This page demonstrates an end-to-end pattern for AnyLog's key-based authentication: assigning keys to nodes and
 users, defining the policies that determine permissions, and assigning nodes/users to those policies. For the

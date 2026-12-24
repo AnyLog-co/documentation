@@ -9,6 +9,7 @@ layout: page
  **Date**   | **Name**       | **Change**       | **Version** |
  |------------|----------------|------------------|----------|
  |            |                |                  |          |
+ | 2026-12-24 |                | added Claude Desktop MCP config with Basic authentication |  |
  | 2026-12-21 |                | added getExternalDatabases, getLocalDbmsSchema, and getLocalResultSet |  |
  | 2026-12-21 |                | added Cursor and Codex MCP setup from the AnyLog MCP tutorial |  |
  | 2026-12-21 |                | added MCP tool catalog, dual endpoints, common parameters, and recommended flows |  |
@@ -16,6 +17,8 @@ layout: page
  | 2026-04-23 |                | updates based on changes in MCP-Examples related to CORs + AnyLog-Agent     |  |
  | 2026-04-17 |                | file creation    |  |
 --->
+
+# MCP & AI Integration
 
 Every AnyLog query node exposes a **Model Context Protocol (MCP) server** that gives any compatible AI client — Claude Desktop, Claude.ai, Cursor, Codex, Base44 — live access to your network's schema, data, and node topology. No SQL required on your end.
 
@@ -141,6 +144,78 @@ Add an entry under `mcpServers`:
   }
 }
 ```
+
+### Authenticated Claude Desktop config
+
+When user authentication is on, MCP requires HTTP Basic authentication. Pass that header through `mcp-proxy`. Replace the `mcp-proxy` path, node address, REST port, and Base64 credentials with your own values.
+
+Example in Claude for `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "anylog-local": {
+      "command": "/Users/roy/Python_venvs/AnyLog-Network1/bin/mcp-proxy",
+      "args": [
+        "--transport=streamablehttp",
+        "--headers",
+        "Authorization",
+        "Basic bm9hOjEyMw==",
+        "http://192.168.0.140:32149/mcp"
+      ],
+      "env": {}
+    }
+  }
+}
+```
+
+This example uses Streamable HTTP against `/mcp`. `--headers` takes the header name and value as two arguments: `Authorization` and `Basic bm9hOjEyMw==`.
+
+#### What `Basic bm9hOjEyMw==` is
+
+`Authorization: Basic <token>` is HTTP Basic authentication. The token is the Base64 encoding of `username:password`.
+
+In this example the AnyLog user is `noa` and the password is `123`:
+
+```text
+noa:123  →  bm9hOjEyMw==
+```
+
+`Basic` is the authentication scheme. `bm9hOjEyMw==` is only the encoded `username:password` pair. Encode the credentials with no trailing newline, then put `Basic` and that token in the header value.
+
+Anyone who can read the config file can recover the username and password by decoding the token. Treat `claude_desktop_config.json` as a secret.
+
+#### Generate the Base64 token
+
+Use the same `username:password` string on every platform. The examples below encode `noa:123`.
+
+**macOS**
+
+```bash
+printf '%s' 'noa:123' | base64
+```
+
+**Linux**
+
+```bash
+printf '%s' 'noa:123' | base64
+```
+
+**Windows (PowerShell)**
+
+```powershell
+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('noa:123'))
+```
+
+Each command prints:
+
+```text
+bm9hOjEyMw==
+```
+
+Put that value after `Basic` in the Claude config. If the username or password changes, generate a new token.
+
+See [REST and MCP authentication](../06-%20Networking%20%26%20Security/07-%20Security/01-%20Built-in%20Authentication/01-%20Authentication.md#rest-and-mcp-authentication) for the AnyLog user authentication settings.
 
 ### 3. Restart Claude Desktop
 
@@ -859,4 +934,5 @@ Use the `prompts/base44.md` template from the MCP-Examples repo.
 | SQL queries return empty, status works                                    | Missing `destination: "network"`                                  | Add `"destination": "network"` to SQL request body                                                                                             |
 | External database query returns a blank result                            | SQL, connection fields, or result size                            | Confirm `logical_dbms`, `ip`, and `port` from `getExternalDatabases`, check the SQL, then retry with a smaller equivalent query                 |
 | MCP tools not visible in Claude Desktop                                   | Config not loaded                                                 | Quit and fully reopen Claude Desktop                                                                                                           |
+| MCP returns `401` after user authentication is enabled                    | Missing or wrong Basic credentials                                | Add `Authorization: Basic <base64(username:password)>` to the MCP client. For Claude Desktop, pass that header through `mcp-proxy`.            |
 | Codex Streamable HTTP tools fail on `/mcp/sse`                            | Client is using the Streamable HTTP transport                     | Point Codex at `http://HOST:PORT/mcp`                                                                                                          |

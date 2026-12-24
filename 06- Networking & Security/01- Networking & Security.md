@@ -11,6 +11,8 @@ source_path: ""
  | 2026-11-26 | Moshe Shadmon | Updated |          |
 --->
 
+# Intro to Networking and Security
+
 AnyLog makes distributed data accessible as a single logical data source, regardless of the physical location of the data.
 
 To accomplish this, network connectivity, accessibility, and security are as critical as database access. AnyLog provides mechanisms to configure, monitor, and secure communications between nodes, applications, and external services.
@@ -164,6 +166,8 @@ For information on the computing environment of a node, including its operating 
 
 AnyLog provides multiple complementary security mechanisms that can be combined to address the security requirements of a deployment.
 
+User authentication is the recommended path for current deployments. See **Authentication** for the local password, users, and REST/MCP Basic authentication.
+
 ### Overlay Networks
 
 A third-party overlay network, such as [Nebula](https://nebula.defined.net/docs/), provides a secure networking infrastructure between distributed AnyLog nodes.
@@ -186,6 +190,8 @@ Messages are signed using the sender's private key. The receiving node authentic
 This mechanism enables authentication and authorization across a distributed AnyLog network.
 
 Node keys can optionally be managed using a software TPM (`swtpm` and a REST API), provided by the [AnyLog-TPM](https://github.com/royshadmon/AnyLog-TPM) project.
+
+> **Note:** TPM-based security is in beta. It is available, but not ready. Use user authentication for current deployments.
 
 The software TPM is configured using commands such as:
 
@@ -219,6 +225,6 @@ For details on configuring network security, generating keys, defining member, p
 * **Network Status and Diagnostics** — Commands for monitoring network interfaces, connections, and connectivity.
 * **Get Node Resources** — Retrieving hardware, operating system, CPU, memory, and disk information using the `get node resources` command.
 * **Securing the Network** — Overlay networks, key-based authentication, certificate-based authentication, and policy-based permissions.
-* **Software TPM for AnyLog** — Optional software-emulated TPM for managing node keys.
-* **Authentication** — SSL certificates and Basic Authentication configuration.
+* **Software TPM for AnyLog** — Beta software-emulated TPM for managing node keys.
+* **Authentication** — Recommended user authentication, plus SSL certificates.
 * **DNP3 TLS Test Certificates** — Generating a local CA chain for TLS testing on DNP3 connections.

@@ -11,7 +11,8 @@ source_path: "03 Securing the Network.md"
  |------------|----------------|------------------|----------|
  |            |                |                  |          |
  | 2026-07-17 | Eric Aquaronne | added change log | 2.0.2606 |
- | 2026-08-04 | ROy Shadmon    | updated TPM content | |  
+ | 2026-08-04 | Roy Shadmon    | updated TPM content | |  
+ | 2026-12-24 |  Roy Shadmon              | Marked TPM-based security as beta and recommended user authentication | |
 
 --->
 
@@ -35,6 +36,8 @@ d) Encrypted messaging between the member nodes.
 Refer to the 3rd party vendor manual for installation and configuration instructions.
 
 ## Key-Based Authentication
+
+> **Note:** Key-based authentication and TPM-based security are in beta. They are available, but not ready. Use [user authentication](./07-%20Security/01-%20Built-in%20Authentication/01-%20Authentication.md#user-authentication) for current deployments.
 
 The Key-Based Authentication enables the following:  
 * Each node is assigned with a private key and a public key^.
@@ -169,6 +172,8 @@ The following chart details the processes demonstrated:
 |13    | CLI(opr.1.2) |Enable authentication | Enable authentication of messages from users and nodes  |
 
 ### (Optional) Step 0 - Connect to TPM
+
+> **Note:** TPM-based security is in beta. It is available, but not ready. Use [user authentication](./07-%20Security/01-%20Built-in%20Authentication/01-%20Authentication.md#user-authentication) for current deployments.
 
 Follow the instructions in [Connecting AnyLog to the Software TPM](./07-%20Security/02-%20Trusted%20Platform%20Module%20%28TPM%29/01-%20Software%20TPM.md#connecting-anylog-to-the-software-tpm)
 Initialize the tpm on operator 1, operator 2, and master. The example below assumes 3 software TPM docker containers are deployed.

@@ -11,10 +11,13 @@ source_path: "01 TPM Configuration.md"
  |------------|---------------|---------------|----------|
  | 2026-07-17 | Eric Aquaronne | added change log | 2.0.2606 |
  | 2026-10-09 | Massimiliano | Added a basic hardware TPM setup |  |
+ | 2026-12-24 |              | Marked TPM-based security as beta and recommended user authentication |  |
 
 --->
 
 # Hardware TPM for AnyLog
+
+> **Note:** TPM-based security is in beta. It is available, but not ready. Use [user authentication](../01-%20Built-in%20Authentication/01-%20Authentication.md#user-authentication) for current deployments.
 
 A hardware TPM is a physical TPM 2.0 chip on the machine. AnyLog does not talk to the chip directly. It uses the same <a href="https://github.com/royshadmon/AnyLog-TPM/tree/fulltest" target="_blank">AnyLog-TPM</a> REST API as the [software TPM](./01-%20Software%20TPM.md). The API is pointed at the chip instead of `swtpm`.
 

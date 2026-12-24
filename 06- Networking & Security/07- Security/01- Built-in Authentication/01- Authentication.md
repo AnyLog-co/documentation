@@ -1,6 +1,6 @@
 ---
 title: "Users and Nodes Authentication — Implementation"
-description: How to implement AnyLog's built-in authentication options — node/key-based authentication, user authentication, and certificate-based (SSL) authentication
+description: How to implement AnyLog's built-in authentication options — user authentication, node/key-based authentication, and certificate-based (SSL) authentication
 layout: page
 source_path: "01- Authentication.md"
 ---
@@ -15,28 +15,36 @@ source_path: "01- Authentication.md"
               and overlay networking), see Securing the Network.
 -  2026-07-31 | Massimiliano | remote sign via certificate_authority (Master/Operator) | 2.0.2606 |
 -  2026-08-14 | Massimiliano | Restored remote sign / output_name options dropped in reorg | 2.0.2606 |
+-  2026-12-24 | Roy | User authentication moved to the top of the page and rewritten for local password, users, REST/MCP
+              Basic authentication, CLI lock, and restart. Private/public key authentication moved down and marked
+              as beta (available, not ready). TPM-based security marked as beta; user authentication recommended.
 -->
 
 # Users and Nodes Authentication — Implementation
 
 This document covers how to implement each of AnyLog's built-in authentication options: the commands, their
-options, and what each one does. For a general overview of how this fits alongside TPM and overlay networking,
+options, and what each one does. User authentication is the recommended path for current deployments.
+For a general overview of how this fits alongside TPM and overlay networking,
 see [Securing the Network](../../03-%20Securing%20the%20Network.md). For a full
-worked example — assigning keys, building permission and assignment policies, and running a 2-operator demo end
+worked example — assigning keys, building permission and assignment policies, and running an operator demo end
 to end — see [Policy-Based Users and Keys — Example](02-%20Authentication-policies.md).
 
-The commands in this document facilitate a framework that provides the following:
+> **Note:** TPM-based security is in beta. We expect this to be available in Q2 or 2027. It is available to test, but please consult the AnyLog team if wanting to use it in production. 
+> For now, please use [user authentication](#user-authentication).
 
-* Authenticates messages sent from nodes to peer nodes.
-* Authenticates messages sent from nodes to peers with privileges assigned to users.
-* Determines permissions for network processes and the data maintained by nodes in the network.
-* Validates policies by authenticating their authors and their assigned permissions (see
-   [Adding policies to the blockchain](#adding-policies-to-the-blockchain) below).
-* Encrypts and decrypts commands and data transferred in the network.
+The network provides three layers of authentication:
 
-The network provides two layers of authentication:
+1) **User Authentication** — processes that authenticate users and applications that are *not* members of the
+   network (for example, a Grafana dashboard or a cURL request issuing a REST request to a node). See
+   [REST requests](../../../07-%20CLI/02-%20Background%20Processes.md#rest-requests) for details on REST
+   handling. Authentication here is based on one of:
+   - Usernames and passwords kept on the destination node — see [below](#user-authentication).
+   - Client certificates validated against policies that define authorized functionality — see
+     [below](#using-ssl-certificates).
+2) **Built to operate entirely within your secure infrastructure and network** — AnyLog requires no external connectivity, cloud services, or third-party access to operate. All data collection, storage, processing, and querying can take place entirely within the customer’s security perimeter, ensuring the customer retains full control over their data and infrastructure.
+    <br>Unlike SaaS or cloud-dependent solutions, AnyLog has no access to or visibility into the customer’s data, infrastructure, or operations unless explicitly granted by the customer. This architecture minimizes the external attack surface, eliminates the need to expose operational data or systems to external services, and strengthens data sovereignty, privacy, and operational resilience.
 
-1) **Node Authentication** — processes that authenticate users and processes delivering messages from one node
+4) **Node Authentication** — processes that authenticate users and processes delivering messages from one node
    to another, and that authenticate policies registered on the blockchain. These messages are authenticated
    using the TCP server processes and related calls (see the
    [TCP Server process](../../../07-%20CLI/02-%20Background%20Processes.md#the-tcp-server-process) section).
@@ -45,75 +53,192 @@ The network provides two layers of authentication:
    using their public key and the policies that describe the sender's authorized functionality. Policies
    themselves are authenticated by validating the author's permission to create them.
 
-2) **User Authentication** — processes that authenticate users and applications that are *not* members of the
-   network (for example, a Grafana dashboard or a cURL request issuing a REST request to a node). See
-   [REST requests](../../../07-%20CLI/02-%20Background%20Processes.md#rest-requests) for details on REST
-   handling. Authentication here is based on one of:
-   - Usernames and passwords kept on the destination node — see [below](#users-authentication).
-   - Client certificates validated against policies that define authorized functionality — see
-     [below](#using-ssl-certificates).
+# User Authentication
 
-Enabling and disabling authentication (both node and user authentication together) is done with:
+A blank node starts with node authentication off, user authentication off, and the CLI enabled. REST and MCP are
+open. Setting a local password turns user authentication on. The password itself is never written to disk.
 
-```anylog
-set authentication [on/off]
+## Local password
+
+`set local password` is a local CLI command. Typed characters are shown as `*`.
+
+The first time, the CLI asks for the password twice. If a password already exists, it asks for the current
+password, then the new password twice. The two new entries must match.
+
+REST can set the first local password only while none exists:
+
+```bash
+curl -sS -X POST \
+  -H "User-Agent: AnyLog/1.23" \
+  -H "command: set local password" \
+  -H "password: local-secret" \
+  http://<node-rest-ip>:<rest-port>
 ```
 
-Notes:
-- Node authentication can optionally be enabled on its own using `set node authentication`, detailed
-  [below](#node-authentication).
-- User authentication can optionally be enabled on its own using `set user authentication`, detailed
-  [below](#add-users).
+After that, REST rejects `set local password`. Changing it has to be done from the CLI.
 
-The following command determines how the node is currently configured:
+The verifier is stored at `!id_dir/frame.id`. `file delete` and `file write` cannot remove or overwrite
+`frame.id`, `users.id`, `state.id`, or their `.old` and `.new` copies. `set anylog home` drops the password from
+memory so it is not reused against a different identity directory.
+
+## Users
+
+Type the user command first, then enter the password when the CLI asks for it. The password is not part of the
+command text. Typed characters are shown as `*`.
 
 ```anylog
+id add user where name = noa
+id add user where name = tempuser and expiration = 2 minutes
+id remove user where name = noa
+id update user password where name = noa
+get users
+get users where format = json
+```
+
+After `id add user`, the CLI asks for the local password, then the new user password twice. After
+`id remove user`, it asks for the local password once. After `id update user password`, it asks for the local
+password, then the new user password twice.
+
+`expiration` is a duration from the moment the user is added. The unit is `seconds`, `minutes`, `hours`, or
+`days`. Omit it and the user does not expire. `get users` shows `Unlimited`, `Expired`, or the expiration
+timestamp.
+
+JSON output does not include passwords:
+
+```json
+[{"name": "noa", "type": "user", "time_limit": "Unlimited"}]
+```
+
+```bash
+curl -sS -u noa:123 \
+  -H "User-Agent: AnyLog/1.23" \
+  -H "command: get users where format = json" \
+  http://<node-rest-ip>:<rest-port>
+```
+
+REST can add or remove a user only with username `root` and the local password. The new user password goes in
+the `password` header:
+
+```bash
+curl -sS -u root:local-secret -X POST \
+  -H "User-Agent: AnyLog/1.23" \
+  -H "command: id add user where name = guiuser and expiration = 2 minutes" \
+  -H "password: 456" \
+  http://<node-rest-ip>:<rest-port>
+
+curl -sS -u root:local-secret -X POST \
+  -H "User-Agent: AnyLog/1.23" \
+  -H "command: id remove user where name = guiuser" \
+  http://<node-rest-ip>:<rest-port>
+```
+
+A normal REST user cannot add or remove users. Updating a user password stays on the CLI.
+
+## REST and MCP authentication
+
+When user authentication is on, REST and MCP use HTTP Basic authentication. The header is
+`Authorization: Basic <base64(username:password)>`.
+
+```bash
+printf '%s' 'noa:123' | base64
+curl -sS -u noa:123 \
+  -H "User-Agent: AnyLog/1.23" \
+  -H "command: get status" \
+  http://<node-rest-ip>:<rest-port>
+```
+
+Without credentials, the node returns `401`. A wrong password or an expired user also returns `401`.
+
+`/mcp` and `/mcp/sse` use the same check for GET, POST, and DELETE. OPTIONS stays open. MCP clients should send
+that Basic header. `MCP_BEARER_TOKEN` is not an AnyLog setting.
+
+For a Claude Desktop example that sends this header through `mcp-proxy`, including how to generate the Base64
+token on macOS, Linux, and Windows, see
+[Authenticated Claude Desktop config](../../../11-%20Extended%20Services/04-%20mcpAI.md#authenticated-claude-desktop-config).
+
+### Enabling Basic Authentication in Grafana
+
+On the Data Source connection page:
+1. In the *Auth* section, enable *Basic Auth*.
+2. In the *Basic Auth Details* section, add the username and password.
+
+### Enabling Basic Authentication in Postman
+
+In the Authorization tab: select *Basic Auth*, then update username and password.
+
+## Commands REST users cannot run
+
+When user authentication is on, REST can run `system`, `file delete`, and `file remove` only as `root` with the
+local password. The local CLI can still run those commands with no extra password prompt.
+
+```bash
+curl -sS -u root:local-secret -X POST \
+  -H "User-Agent: AnyLog/1.23" \
+  -H "command: system ls" \
+  http://<node-rest-ip>:<rest-port>
+```
+
+`system` prints its output on the node console. The REST reply is `200` with an empty body.
+
+More prefixes can be added to `_LOCAL_PASSWORD_PREFIXES` in `anylog_enterprise/cmd/enterprise_cmd.py`.
+
+## Authentication switches
+
+```anylog
+set authentication on
+set authentication off
+set user authentication on
+set user authentication off
+set node authentication on
+set node authentication off
 get authentication
 ```
 
-## Encrypting network messages
+Each of these prompts for the local password. `set authentication on` turns on both user and node
+authentication. `set authentication off` turns both off. Node authentication off is the normal setting for REST
+Basic authentication. With node authentication on, an unsigned REST command returns `400`.
 
-AnyLog provides mechanisms to encrypt messages transferred over the network. Messages are encrypted using the
-public key of the receiver and decrypted by the receiver with their private key. These processes are detailed
-[below](#encrypt-and-decrypt-messages).
-
-# Passwords
-
-Private keys and other sensitive information can be kept outside the node and supplied when needed, or protected
-with a password so they can be kept on the node itself. Each node can be assigned two types of passwords:
-
-1. A **local password** — enables encryption and decryption of sensitive data stored on the local file system.
-2. The **private key password** — enables use of the private key to sign policies and authenticate as a member.
-
-## The local password
-
-Used to encrypt the node's sensitive information saved in local files, using a random salt key. Set with
-`set local password`; the password itself is not stored on disk, so it must be re-provided whenever the node
-starts, and is validated against the original whenever it's re-provided.
-
-Usage:
+## CLI lock
 
 ```anylog
-set local password = [password]
+disable cli
+enable cli
 ```
 
-## The private password
+`disable cli` asks for the local password. After that, the only accepted CLI command is `enable cli`, which asks
+for the local password again. Boot scripts still run. A blank node does not start locked.
 
-Protects the node's private key. Set with `set private password`, and can optionally be stored in a local file,
-itself protected by the node's [local password](#the-local-password).
+## Persistence after AnyLog node restart
 
-Usage:
+User authentication, node authentication, and the CLI lock are saved in an encrypted `state.id` and restored
+after a restart. A node that already has a local password starts with user authentication on, REST and MCP
+closed, and the CLI locked until the password is loaded:
 
-```anylog
-set private password = [password] [in file]
+```text
+Node is locked. Use 'enable cli' and enter the local password.
 ```
 
-`in file` is optional. If provided, the password protecting the node's private key is stored locally and the
-private key becomes available to all processes that need it (assuming the node's local password is available).
-If specified, the password only needs to be provided once; otherwise, `set private password` must be called
-again every time the node starts.
+A launcher can load the password without writing it to disk:
+
+```bash
+ANYLOG_LOCAL_PASSWORD='local-secret' <node start command>
+```
+
+The node reads that value once after boot and removes it from the environment. If it matches `frame.id`, REST
+and MCP can authenticate users. The CLI stays disabled until `enable cli`. A wrong value leaves the node locked.
 
 # Node Authentication
+
+> **Note:** Private/public key authentication is in beta. It is available, but not ready. TPM-based key management is also in beta. Use [user authentication](#user-authentication) for current deployments.
+
+The commands in this section facilitate a framework that provides the following:
+
+* Authenticates messages sent from nodes to peer nodes.
+* Authenticates messages sent from nodes to peers with privileges assigned to users.
+* Determines permissions for network processes and the data maintained by nodes in the network.
+* Validates policies by authenticating their authors and their assigned permissions (see
+   [Adding policies to the blockchain](#adding-policies-to-the-blockchain) below).
+* Encrypts and decrypts commands and data transferred in the network.
 
 Members participating in the network are assigned a public and a private key. The public key uniquely identifies
 the member and its privileges; the private key signs outgoing messages so the sender can be authenticated by the
@@ -125,6 +250,37 @@ Enable/disable node authentication:
 set node authentication on
 set node authentication off
 ```
+
+## Encrypting network messages
+
+AnyLog provides mechanisms to encrypt messages transferred over the network. Messages are encrypted using the
+public key of the receiver and decrypted by the receiver with their private key. These processes are detailed
+[below](#encrypt-and-decrypt-messages).
+
+## Passwords
+
+Private keys and other sensitive information can be kept outside the node and supplied when needed, or protected
+with a password so they can be kept on the node itself. Each node can be assigned two types of passwords:
+
+1. A **local password** — enables encryption and decryption of sensitive data stored on the local file system.
+   See [Local password](#local-password).
+2. The **private key password** — enables use of the private key to sign policies and authenticate as a member.
+
+### The private password
+
+Protects the node's private key. Set with `set private password`, and can optionally be stored in a local file,
+itself protected by the node's [local password](#local-password).
+
+Usage:
+
+```anylog
+set private password = [password] [in file]
+```
+
+`in file` is optional. If provided, the password protecting the node's private key is stored locally and the
+private key becomes available to all processes that need it (assuming the node's local password is available).
+If specified, the password only needs to be provided once; otherwise, `set private password` must be called
+again every time the node starts.
 
 ## Creating private and public keys
 
@@ -378,87 +534,6 @@ Examples:
 id decrypt !message where key = !private_key and password = !my_password
 id decrypt !message where password = !my_password
 ```
-
-# Users Authentication
-
-## Add users
-
-When an external user or application connects to a node with user authentication enabled, the node validates
-the username/password against a local list; on success, the user inherits the node's permissions.
-
-```anylog
-set user authentication on
-set user authentication off
-get authentication
-```
-
-Note: node authentication is detailed [above](#node-authentication).
-
-Users and passwords are added per node, and `id add user` can specify an expiration after which the user's
-access is revoked:
-
-```anylog
-id add user where name = [user name] and type = [user type] and password = [password] and expiration = [duration]
-```
-
-| Option | Explanation |
-|---|---|
-| user name | A unique identifier for the user. |
-| user type | e.g. `admin`; defaults to `user`. |
-| password | Any character string. |
-| expiration | Time limit after which the user's access is revoked (seconds/minutes/hours/days). If omitted, access doesn't expire on its own — use `remove user` instead. |
-
-Example:
-
-```anylog
-id add user where name = ori and password = 123 and expiration = 2 minutes
-```
-
-## Remove users
-
-```anylog
-id remove user where name = [user name]
-```
-
-Example:
-
-```anylog
-id remove user where name = john
-```
-
-## Update password
-
-```anylog
-id update user password where name = [user name] and old = [old password] and new = [new password]
-```
-
-Example:
-
-```anylog
-id update user password where name = ori and old = 123456 and new = iugsek88ekA
-```
-
-## Authenticating HTTP requests
-
-### Enabling Basic Authentication on a node
-
-1. On the AnyLog node:
-   a. Provide the [local password](#the-local-password), if not already set: `set local password = [password]`
-   b. Enable user authentication: `set user authentication on`
-   c. Add permitted users: [id add user](#add-users)
-2. On the REST call, include in the header:
-   - key: `Authorization`
-   - value: Base64-encoded `username:password`
-
-#### Enabling Basic Authentication in Grafana
-
-On the Data Source connection page:
-1. In the *Auth* section, enable *Basic Auth*.
-2. In the *Basic Auth Details* section, add the username and password.
-
-#### Enabling Basic Authentication in Postman
-
-In the Authorization tab: select *Basic Auth*, then update username and password.
 
 # Using SSL Certificates
 

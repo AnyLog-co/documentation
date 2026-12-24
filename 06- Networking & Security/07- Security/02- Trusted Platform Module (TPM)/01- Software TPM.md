@@ -10,10 +10,13 @@ source_path: "01- Software TPM.md"
  |------------|---------------|---------------|----------|
  | 2026-07-17 | Eric Aquaronne | added change log | 2.0.2606 |
  | 2026-10-09 | Massimiliano | Document make_persistent for TPM keys |  |
+ | 2026-12-24 |              | Marked TPM-based security as beta and recommended user authentication |  |
 
 --->
 
 # Software TPM for AnyLog
+
+> **Note:** TPM-based security is in beta. It is available, but not ready. Use [user authentication](../01-%20Built-in%20Authentication/01-%20Authentication.md#user-authentication) for current deployments.
 
 This document summarizes the software TPM implementation used with AnyLog and explains how to deploy it with the <a href="https://github.com/royshadmon/AnyLog-TPM/tree/fulltest?tab=readme-ov-file" target="_blank">`AnyLog-TPM`</a> offering and connect it to an AnyLog node.
 
