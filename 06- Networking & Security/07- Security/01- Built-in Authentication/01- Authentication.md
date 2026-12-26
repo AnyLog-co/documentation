@@ -41,10 +41,11 @@ The network provides three layers of authentication:
    - Usernames and passwords kept on the destination node — see [below](#user-authentication).
    - Client certificates validated against policies that define authorized functionality — see
      [below](#using-ssl-certificates).
+   
 2) **Built to operate entirely within your secure infrastructure and network** — AnyLog requires no external connectivity, cloud services, or third-party access to operate. All data collection, storage, processing, and querying can take place entirely within the customer’s security perimeter, ensuring the customer retains full control over their data and infrastructure.
     <br>Unlike SaaS or cloud-dependent solutions, AnyLog has no access to or visibility into the customer’s data, infrastructure, or operations unless explicitly granted by the customer. This architecture minimizes the external attack surface, eliminates the need to expose operational data or systems to external services, and strengthens data sovereignty, privacy, and operational resilience.
 
-4) **Node Authentication** — processes that authenticate users and processes delivering messages from one node
+3) **Node Authentication** — processes that authenticate users and processes delivering messages from one node
    to another, and that authenticate policies registered on the blockchain. These messages are authenticated
    using the TCP server processes and related calls (see the
    [TCP Server process](../../../07-%20CLI/02-%20Background%20Processes.md#the-tcp-server-process) section).
