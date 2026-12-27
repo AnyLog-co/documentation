@@ -41,7 +41,7 @@ A **Cluster policy** is a logical object in AnyLog’s metadata layer that group
 
 ### Data Replication
 
-In a typical deployment, the primary Operator collects data through a [southbound interface](https://github.com/AnyLog-co/documentation/blob/main/04-%20Southbound%20Interfaces/01-%20Southbound%20Interfaces.md).
+In a typical deployment, the primary Operator collects data through a [southbound interface](../04-%20Southbound%20Interfaces/01-%20Southbound%20Interfaces.md).
 The primary stores the data in its local database and forwards a copy to each backup Operator.
 Each backup stores the data in its own local database.
 
