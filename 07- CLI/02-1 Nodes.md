@@ -7,10 +7,11 @@ layout: page
 ### 📜 Change Log
  **Date**   | **Name**    | **Change**       | **Version** |
  |------------|-------------|------------------|----------|
+ | 2026-12-27 | Roy Shadmon | Fixed Operator policy, Cluster policy, and cluster policies links to Policy & Metadata; renamed the page title to AnyLog Node Summary; expanded Cluster Policy with replication, availability, and structure; linked `run client (subset=true)` to CLI Accept Partial Results | |
  | 2026-07-26 | Ori Shadmon | Added frontmatter/title; fixed `start_data`/`start_date` mismatch and reversed description; fixed invalid JSON (`True`/`False` → `true`/`false`); fixed empty cluster-policy link; removed stray angle brackets from code blocks; promoted Publisher to its own section | |
 --->
 
-# Nodes
+# AnyLog Node Summary
 
 AnyLog contains 4 major types of nodes:
 
@@ -34,14 +35,42 @@ An Operator must be associated with an [Operator policy](../08-%20Blockchain%20&
 and a [Cluster policy](../08-%20Blockchain%20&%20Metadata/02-%20Policy%20&%20Metadata.md#policy-vs-metadata)
 published to the metadata layer.
 
-### Cluster / Operator Relationship
+## Cluster Policy
 
-A Cluster policy is a logical object within the metadata layer that's able to define a group of operators as a single unit.
-In addition, it will contain sub or child policies (also named "cluster") that contain the logical database and tables shared
-among the operator nodes.
+A **Cluster policy** is a logical object in AnyLog’s metadata layer that groups Operator nodes using a primary-backup model to provide data redundancy and high availability.
 
-From a technical point of view, the logic is that 1 cluster may have multiple operators, but an operator is only associated
-to a single cluster.
+### Data Replication
+
+In a typical deployment, the primary Operator collects data through a [southbound interface](https://github.com/AnyLog-co/documentation/blob/main/04-%20Southbound%20Interfaces/01-%20Southbound%20Interfaces.md).
+The primary stores the data in its local database and forwards a copy to each backup Operator.
+Each backup stores the data in its own local database.
+
+To add a backup Operator, deploy the new Operator with the ID of the existing Cluster policy.
+AnyLog automatically manages data replication across the cluster.
+
+### Data Availability
+
+AnyLog provides several mechanisms to maintain data availability and minimize query response latency.
+
+- **Automatic failover** — AnyLog initially routes queries to the primary Operator. If the primary fails to respond, AnyLog automatically redirects the query to a backup Operator.
+
+- **Partial query results** — By specifying `subset=true` in [`run client (subset=true)`](01-%20CLI.md#accept-partial-results), AnyLog returns results from responding nodes even if some nodes fail to respond. Use this option in distributed environments where some nodes or networks are not always available, or where network access is denied. The [Query Statistics](04-%20SQL.md#the-sql-command) returned with each result lists the nodes that responded and the nodes that were expected to respond but did not. Users can also run the AnyLog CLI command [`query status`](../09-%20Data%20Management/06-%20Query%20Profiling.md#query-status) to view which nodes responded, along with each node's SQL computation time and response time.
+
+- **Concurrent querying (planned for 2027)** — For time-sensitive applications, AnyLog will support routing queries to the primary and backup Operators simultaneously and using the first result set returned by any Operator in the cluster.
+
+
+For example, when utilizing `subset=true`, a dashboard monitoring production across multiple manufacturing facilities can continue displaying operational data from connected facilities even when one facility experiences a network outage.
+
+> **Note:** When using `subset=true`, query results may be incomplete. Check the query summary or [`query status`](../09-%20Data%20Management/06-%20Query%20Profiling.md#query-status) to see which nodes responded. This should be considered when performing aggregations or analyses that require data from all participating nodes.
+
+### Cluster Policy Structure
+
+A Cluster policy can have multiple child policies, also of type `cluster`, that define the logical databases and tables shared by the cluster’s Operators.
+
+Clusters and Operators have a **one-to-many relationship**.
+
+- A cluster can contain multiple Operator nodes.
+- An Operator node can belong to only one cluster.
 
 **Sample Policies**: The following example shows a subset of a network, regarding smart cities, that has 2 operators
 residing on the same cluster, sharing 2 tables defined on the cluster's child policies.

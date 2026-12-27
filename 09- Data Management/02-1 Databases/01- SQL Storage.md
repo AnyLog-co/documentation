@@ -1,5 +1,5 @@
 ---
-title: "SQL & Database Setup"
+title: "SQL Storage"
 description: "Connect databases, configure partitioning, and understand AnyLog's SQL dialect for querying distributed edge data."
 layout: page
 ---
@@ -27,6 +27,7 @@ layout: page
     - 2026-08-05 | Ori Shadmon | enhanced partitioning comment to support aggregation logic 
  **Date**   | **Name**       | **Change** | **Version** |
  |------------|----------------|------------|----------|
+ | 2026-12-27 | Roy Shadmon    | Added the page title and documented PostgreSQL's `NAMEDATALEN` identifier limit (63 bytes on the standard build) plus AnyLog's customized `anylogco/anylog-postgres:latest` image, which supports identifiers up to 1,023 bytes. Used MQTT `run msg client` capture with `table_name_as_topic` as the example of dynamically generated table names that can exceed 63 bytes | |
  | 2026-12-21 | Roy Shadmon    | Documented `connect dbms` options `read_only`, `comment`, and `db_name`, and the `get databases` columns those options produce (`Physical DBMS`, `access_mode`, `Comment`) | |
  | 2026-07-28 | Ori Shadmon    | Fixed a direct contradiction in "Drop a partition": one sentence said it drops only the single oldest partition, another said it drops all but the newest. Confirmed behavior is all-but-newest; rewrote to state that consistently and added a warning since running it unqualified (no `keep`) can remove a lot of history at once. Also flagged a mismatch between the drop-by-name example's partition (hourly, `insert_timestamp`) and this doc's own earlier partitioning example for the same table (daily, `timestamp`) | |
  | 2026-07-28 | Ori Shadmon    | Fixed "PostgresSQL" → "PostgreSQL", "Commends" → "Commands", stray backslash artifact, and several typos (actaully/persistance/separetly/e-defined). Standardized `{keep=X}` optional-parameter notation to match the square-bracket convention used elsewhere | |
@@ -34,6 +35,8 @@ layout: page
  | 2026-04-25 |                | hyperlinks | |
  | 2026-04-17 |                | created document | |
 --->
+
+# SQL Storage
 
 AnyLog stores data in local relational databases on Operator nodes. Queries issued against the network are translated
 into SQL and executed on the relevant Operators, with results aggregated and returned to the querying node.
@@ -62,6 +65,22 @@ of type operator and master/metadata manager); while SQLite is a better in-memor
 with logical database `system_query`.
 
 With that said, small devices that are able to run AnyLog but not Postgres can utilize the SQLite (not in memory) option.
+
+### PostgreSQL identifier length
+
+By default, PostgreSQL is compiled with the `NAMEDATALEN` parameter set to 64, limiting database identifiers, including table names, to 63 bytes (`NAMEDATALEN` minus 1).
+This limit is reported by the read-only `max_identifier_length` parameter. See [PostgreSQL Preset Options](https://www.postgresql.org/docs/16/runtime-config-preset.html) for additional information.
+
+In certain data ingestion scenarios, such as MQTT-based ingestion, AnyLog dynamically generates table names.
+The `run msg client` command subscribes to an MQTT broker and maps incoming messages to tables in a local database.
+When `table_name_as_topic = true`, AnyLog derives the table name from the full MQTT topic path by replacing forward slashes with underscores and converting all characters to lowercase.
+
+For example, messages published to the topic `Plant/CX1/Motor1` are stored in the table `plant_cx1_motor1`.
+
+In deployments with deeply nested topic hierarchies representing facilities, production lines, equipment, and sensors, dynamically generated table names can easily exceed PostgreSQL's default 63-byte limit.
+
+See [MQTT Message Broker](../../06-%20Networking%20&%20Security/05-%20MQTT%20Message%20Broker.md#topic-matching-and-table-naming) for additional information on topic matching and dynamic table naming.
+To accommodate longer dynamically generated table names, AnyLog provides a customized PostgreSQL build that supports extended identifier lengths of up to 1,023 bytes. The Docker image is `anylogco/anylog-postgres:latest` and can be freely downloaded.
 
 ## Database Commands
 
