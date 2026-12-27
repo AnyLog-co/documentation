@@ -30,8 +30,8 @@ A detailed explanation of the (minimal) commands needed to run each type of AnyL
 ## Operator Services
 
 The Operator monitors the watch directory, identifies or creates schemas, and ingests data into local databases.
-An Operator must be associated with an <a href="{{ '/docs/Network-Services/policies-metadata/#operator-policy' | relative_url }}">Operator policy</a>
-and a <a href="{{ '/docs/Network-Services/policies-metadata/#cluster-policy' | relative_url }}">Cluster policy</a>
+An Operator must be associated with an [Operator policy](../08-%20Blockchain%20&%20Metadata/02-%20Policy%20&%20Metadata.md#policy-vs-metadata)
+and a [Cluster policy](../08-%20Blockchain%20&%20Metadata/02-%20Policy%20&%20Metadata.md#policy-vs-metadata)
 published to the metadata layer.
 
 ### Cluster / Operator Relationship
@@ -155,7 +155,7 @@ run operator where [option] = [value] and ...
 
 ### High Availability & Data Consumer
 
-The utilization of <a href="{{ '/docs/Network-Services/policies-metadata/#cluster-policy' | relative_url }}">cluster policies</a> allows for both high availability and data resilience up to the point of the last automated
+The utilization of [cluster policies](../08-%20Blockchain%20&%20Metadata/02-%20Policy%20&%20Metadata.md#policy-vs-metadata) allows for both high availability and data resilience up to the point of the last automated
 (hot) backup.
 That means when a user adds secondary operator nodes to the cluster, the agent is smart enough to automatically forward the
 data to other members of the network, allowing for an active backup or data resilience even when the edge, or primary,
