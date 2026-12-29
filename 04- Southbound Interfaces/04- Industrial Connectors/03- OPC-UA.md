@@ -50,7 +50,10 @@ In OPC UA, namespaces organize and uniquely identify nodes in the address space 
 a unique index (e.g. `ns=0`, `ns=1`, `ns=2`) used in Node IDs — for example `ns=1;s=TemperatureSensor`.
 
 ```anylog
-get opcua namespace where url = [connect string] and user = [username] and password = [password]
+<get opcua namespace where url = [connect string] and
+    user = [username] and
+    password = [password]
+>
 ```
 
 Details:
@@ -78,7 +81,9 @@ traversal starts from the root, unless a node is specified to serve as the root.
 `get plc struct where type = opcua`.
 
 ```anylog
-get opcua struct where url = [connect string] and [options]
+<get opcua struct where url = [connect string] and
+    [options]
+>
 ```
 
 | Option | Description |
@@ -231,7 +236,12 @@ get opcua struct where url = [connect string] and [options]
 Node values are retrieved with the `get plc values` command:
 
 ```anylog
-get plc values where type = opcua and url = [connect string] and user = [username] and password = [password] and node = [node id]
+<get plc values where type = opcua and
+    url = [connect string] and
+    user = [username] and
+    password = [password] and
+    node = [node id]
+>
 ```
 
 | Option | Description |
@@ -257,10 +267,19 @@ The `include` attributes:
 Examples:
 
 ```anylog
-get plc values where type = opcua and url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and node = "ns=0;i=2257" and node = "ns=0;i=2258" and include = all
+<get plc values where type = opcua and
+    url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    node = "ns=0;i=2257" and
+    node = "ns=0;i=2258" and
+    include = all
+>
 
 # List format
-get plc values where type = opcua and url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and nodes = ["ns=4;s=AirConditioner_1.StateCondition.EventType","ns=4;s=AirConditioner_1.StateCondition.SourceNode"]
+<get plc values where type = opcua and
+    url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    nodes = ["ns=4;s=AirConditioner_1.StateCondition.EventType",
+             "ns=4;s=AirConditioner_1.StateCondition.SourceNode"]
+>
 ```
 
 ---
@@ -270,7 +289,13 @@ get plc values where type = opcua and url = opc.tcp://10.0.0.111:53530/OPCUA/Sim
 Stream data from OPC-UA into the local database continuously:
 
 ```anylog
-run plc client where type = opcua and name = [unique name] and url = [connect string] and frequency = [seconds] and dbms = [dbms] and node = [node id]
+<run plc client where type = opcua and
+    name = [unique name] and
+    url = [connect string] and
+    frequency = [seconds] and
+    dbms = [dbms] and
+    node = [node id]
+>
 ```
 
 | Option | Description |
@@ -299,10 +324,25 @@ Examples:
 
 ```anylog
 # Individual nodes
-run plc client where type = opcua and name = myopcua and url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and frequency = 10 and dbms = nov and table = sensor and node = "ns=0;i=2257" and node = "ns=0;i=2258"
+<run plc client where type = opcua and
+    name = myopcua and
+    url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    frequency = 10 and
+    dbms = nov and
+    table = sensor and
+    node = "ns=0;i=2257" and
+    node = "ns=0;i=2258"
+>
 
 # Using a node list
-run plc client where type = opcua and name = myopcua and url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and frequency = 10 and dbms = nov and table = sensor and nodes = ["ns=0;i=2257","ns=0;i=2258"]
+<run plc client where type = opcua and
+    name = myopcua and
+    url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    frequency = 10 and
+    dbms = nov and
+    table = sensor and
+    nodes = ["ns=0;i=2257", "ns=0;i=2258"]
+>
 ```
 
 > Multiple OPC-UA clients can run on the same node simultaneously.
@@ -425,7 +465,11 @@ connector. If the AnyLog OPC UA service is used, the time attribute name is `tim
 be retrieved with `get plc values` using `include = all` or `include = name`.
 
 ```anylog
-get plc values where type = opcua and url = opc.tcp://uademo.prosysopc.com:53530/OPCUA/SimulationServer and node = "ns=3;i=1002" and include = name
+<get plc values where type = opcua and
+    url = opc.tcp://uademo.prosysopc.com:53530/OPCUA/SimulationServer and
+    node = "ns=3;i=1002" and
+    include = name
+>
 ```
 
 ```text
@@ -440,13 +484,20 @@ The call above shows that the column name for `ns=3;i=1002` is `random`.
 ### 2. Declare the aggregation
 
 ```anylog
-set aggregations where dbms = nov and table = table_2 and time_column = timestamp and value_column = random
+<set aggregations where dbms = nov and
+    table = table_2 and
+    time_column = timestamp and
+    value_column = random
+>
 ```
 
 ### 3. (Optional) Replace raw data with aggregated data
 
 ```anylog
-set aggregations encoding where dbms = nov and table = table_2 and encoding = bounds
+<set aggregations encoding where dbms = nov and
+    table = table_2 and
+    encoding = bounds
+>
 ```
 
 ### 4. Validate the aggregation declarations
@@ -466,7 +517,8 @@ get aggregations config
    node = "ns=3;i=1002" and
    frequency = 25 and
    dbms = nov and
-   table = table_2>
+   table = table_2
+>
 ```
 
 ### 6. Validate processing
@@ -474,7 +526,9 @@ get aggregations config
 ```anylog
 get plc client
 get aggregations
-get aggregations where dbms = nov and table = table_2
+<get aggregations where dbms = nov and
+    table = table_2
+>
 get streaming
 get operator
 ```
@@ -502,7 +556,15 @@ for querying, validation, and distribution across the network.
 ### Generate the policies
 
 ```anylog
-get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/server and format = policy and schema = true and node = "ns=2;s=DeviceSet" and class = variable and dbms = my_dbms and target = "local = true and master = !master_node" and output = !tmp_dir/my_file.out
+<get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/server and
+    format = policy and
+    schema = true and
+    node = "ns=2;s=DeviceSet" and
+    class = variable and
+    dbms = my_dbms and
+    target = "local = true and master = !master_node" and
+    output = !tmp_dir/my_file.out
+>
 ```
 
 The tag policies are stored in the file `!tmp_dir/my_file.out`, in a format like:
@@ -963,7 +1025,10 @@ Mapping policy:
 Set `!ledger_conn` to the master node. Assign the JSON to `opcua_shared_policy` using `<opcua_shared_policy = ...>`, then insert it:
 
 ```anylog
-blockchain insert where policy = !opcua_shared_policy and local = true and master = !ledger_conn
+<blockchain insert where policy = !opcua_shared_policy and
+    local = true and
+    master = !ledger_conn
+>
 ```
 
 All node readings go to `env_sensor.opcua_all_data`. The `site` column is populated from the command's constant.
@@ -1055,7 +1120,10 @@ Alternative policy. The escaped quotes make the `bring` expression a valid JSON 
 Assign the JSON to `opcua_split_policy` using `<opcua_split_policy = ...>`, then insert it:
 
 ```anylog
-blockchain insert where policy = !opcua_split_policy and local = true and master = !ledger_conn
+<blockchain insert where policy = !opcua_split_policy and
+    local = true and
+    master = !ledger_conn
+>
 ```
 
 The `table` expression appends the node's `dataType` to the prefix. For example, `Float` and `Int16` readings go to `opcua_split_data_float` and `opcua_split_data_int16`. The suffix is lowercase.
@@ -1110,7 +1178,9 @@ For alternative layouts with one row per node, see [One shared table](#one-share
 To see the whole address space of the weather server, start the browse at the root:
 
 ```anylog
-get opcua struct where url = opc.tcp://127.0.0.1:4844/freeopcua/weather and depth = 4
+<get opcua struct where url = opc.tcp://127.0.0.1:4844/freeopcua/weather and
+    depth = 4
+>
 ```
 
 ```text
@@ -1169,7 +1239,9 @@ Root/Objects/WS-001/rain_unit
 
 On this server the browse name of the station object is `WS-001`, and its display name is `WeatherStation1`.
 ```anylog
-get opcua struct where url = opc.tcp://127.0.0.1:4844/freeopcua/weather and node = "ns=2;i=1"
+<get opcua struct where url = opc.tcp://127.0.0.1:4844/freeopcua/weather and
+    node = "ns=2;i=1"
+>
 ```
 
 ```text
@@ -1433,7 +1505,9 @@ Example. Each clone is the same server, with the same node ids and the same layo
 Browse one clone to check its names:
 
 ```anylog
-get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/weather and node = "ns=2;i=1"
+<get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/weather and
+    node = "ns=2;i=1"
+>
 ```
 
 ```text
@@ -1450,7 +1524,7 @@ Each operator runs one `run plc client` command. The two commands are the same e
 **Operator 1 — Station 1**
 
 ```anylog
-run plc client where type = opcua and
+<run plc client where type = opcua and
     name = opc-mw-1 and
     url = opc.tcp://127.0.0.1:4840/freeopcua/weather and
     frequency = 10 and
@@ -1466,12 +1540,13 @@ run plc client where type = opcua and
              "ns=2;i=23","ns=2;i=33",
              "ns=2;i=24","ns=2;i=34",
              "ns=2;i=25","ns=2;i=35"]
+>
 ```
 
 **Operator 2 — Station 2**
 
 ```anylog
-run plc client where type = opcua and
+<run plc client where type = opcua and
     name = opc-mw-2 and
     url = opc.tcp://127.0.0.2:4840/freeopcua/weather and
     frequency = 10 and
@@ -1487,6 +1562,7 @@ run plc client where type = opcua and
              "ns=2;i=23","ns=2;i=33",
              "ns=2;i=24","ns=2;i=34",
              "ns=2;i=25","ns=2;i=35"]
+>
 ```
 
 The `uns_prefix` is lower case in the leaves, so the two clients create these branches:
