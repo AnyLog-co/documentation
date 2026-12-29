@@ -132,40 +132,96 @@ get opcua struct where url = [connect string] and [options]
 
 ```anylog
 # Browse from root, limit 10 nodes
-get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and output = stdout and limit = 10
+<get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    output = stdout and
+    limit = 10
+>
 
 # Direct the output to a file
-get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and output = !prep_dir/opcua_tree.txt and limit = 10
+<get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    output = !prep_dir/opcua_tree.txt and
+    limit = 10
+>
 
 # Browse from root, limit by depth
-get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and output = stdout and depth = 4
+<get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    output = stdout and
+    depth = 4
+>
 
 # Browse from a specific node
-get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and output = stdout and node="ns=6;s=MyObjectsFolder"
+<get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    output = stdout and
+    node = "ns=6;s=MyObjectsFolder"
+>
 
 # Browse from a specific node, including attribute info
-get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and output = stdout and node="ns=6;s=MyObjectsFolder" and attributes = *
+<get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    output = stdout and
+    node = "ns=6;s=MyObjectsFolder" and
+    attributes = *
+>
 
 # Include HasProperty nodes as variables
-get plc struct where type = opcua and url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and properties_as_variables = true
+<get plc struct where type = opcua and
+    url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    properties_as_variables = true
+>
 
 # Limit by depth and filter by classes "variable" and "object"
-get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and output = stdout and depth = 4 and class = variable and class = object
+<get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    output = stdout and
+    depth = 4 and
+    class = variable and
+    class = object
+>
 
 # Variables only, generate a get opcua value command
-get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and node="ns=6;s=MyObjectsFolder" and class = variable and format = get_value
+<get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    node = "ns=6;s=MyObjectsFolder" and
+    class = variable and
+    format = get_value
+>
 
 # Variables only, generate a run opcua client command
-get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and node="ns=6;s=MyObjectsFolder" and class = variable and format = run_client and name = opcua_nov and dbms = nov and table = sensor and frequency = 10 and limit = 10
+<get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and
+    node = "ns=6;s=MyObjectsFolder" and
+    class = variable and
+    format = run_client and
+    name = opcua_nov and
+    dbms = nov and
+    table = sensor and
+    frequency = 10 and
+    limit = 10
+>
 
 # Variables only, output the path of each node
-get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/server and format = path and node = "ns=2;s=DeviceSet" and class = variable and dbms = my_dbms
+<get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/server and
+    format = path and
+    node = "ns=2;s=DeviceSet" and
+    class = variable and
+    dbms = my_dbms
+>
 
 # Variables only, generate a policy per node
-get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/server and format = policy and limit = 100 and node = "ns=2;s=DeviceSet" and class = variable and dbms = my_dbms
+<get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/server and
+    format = policy and
+    limit = 100 and
+    node = "ns=2;s=DeviceSet" and
+    class = variable and
+    dbms = my_dbms
+>
 
 # Variables only, generate blockchain insert commands for each policy, written to a file
-get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/server and format = policy and limit = 100 and node = "ns=2;s=DeviceSet" and class = variable and dbms = my_dbms and target = "local = true and master = !master_node" and output = !tmp_dir/my_file.out
+<get opcua struct where url = opc.tcp://127.0.0.1:4840/freeopcua/server and
+    format = policy and
+    limit = 100 and
+    node = "ns=2;s=DeviceSet" and
+    class = variable and
+    dbms = my_dbms and
+    target = "local = true and master = !master_node" and
+    output = !tmp_dir/my_file.out
+>
 ```
 
 ---
