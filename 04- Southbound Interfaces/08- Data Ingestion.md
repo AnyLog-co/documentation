@@ -208,6 +208,8 @@ For more complex scenarios, the same mapping can be expressed as a **policy** st
     "dbms": "mydb",
     "table": "rand_data",
     "schema": {
+      "topic": {"type": "string", "store_topic": true},
+      "id": {"type": "string", "store_topic": true, "apply": "md5"},
       "timestamp": {
         "type": "timestamp",
         "bring": "[timestamp]",
@@ -221,6 +223,8 @@ For more complex scenarios, the same mapping can be expressed as a **policy** st
   }
 }>
 ```
+
+For MQTT messages, `topic` stores the received topic and `id` stores its MD5 hash. See [Registering a Mapping Policy](../06-%20Networking%20%26%20Security/05-%20MQTT%20Message%20Broker.md#registering-a-mapping-policy) for details.
 
 ### Publish the policy to the blockchain
 

@@ -60,6 +60,8 @@ policy_id = telegraf-mapping
     "table": "bring [name]",
     "readings": "",
     "schema": {
+        "topic": {"type": "string", "store_topic": true},
+        "id": {"type": "string", "store_topic": true, "apply": "md5"},
         "timestamp": {
             "type": "timestamp",
             "default": "now()",
@@ -78,6 +80,7 @@ blockchain insert where policy=!new_policy and local=true and master=!ledger_con
 
 The `"*"` schema entry tells AnyLog to extract all keys from the `fields` and `tags` objects and create columns 
 for them dynamically, inferring each type from the value. One policy handles all Telegraf inputs.
+`topic` stores the received MQTT topic; `id` stores its MD5 hash. See [Registering a Mapping Policy](../../06-%20Networking%20%26%20Security/05-%20MQTT%20Message%20Broker.md#registering-a-mapping-policy) for details.
 
 ### 4. Start the Message Client
 
