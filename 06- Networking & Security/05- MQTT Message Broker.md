@@ -1014,6 +1014,8 @@ policy_id = telegraf-mapping
     "table": "bring [sensor]",
     "readings": "",
     "schema": {
+        "topic": {"type": "string", "store_topic": true},
+        "id": {"type": "string", "store_topic": true, "apply": "md5"},
         "timestamp": {
             "type": "timestamp",
             "default": "now()",
@@ -1031,6 +1033,66 @@ blockchain insert where policy = !new_policy and local = true and master = !ledg
 
 run msg client where broker = local and log = false and topic = (name = my-topic and policy = !new_policy)
 ```
+
+`store_topic = true` copies the received message's full MQTT topic into the mapped column, rather than the subscription filter. Here `topic` stores it unchanged; `id` stores its MD5 hash. Messages on the same topic therefore have the same `id`; it is not a unique message ID or a security credential. These fields replace payload fields with the same names.
+
+### Group UNS objects by site and topic
+
+This example stores weather readings from multiple topics in one table. `site` comes from the payload; `topic` and `id` come from the received MQTT topic. The mapping's `group_by_attributes` uses `site` and the topic hash in each UNS object's `where` clause.
+
+```anylog
+<new_policy = {"mapping": {
+    "id": "weather-by-topic",
+    "dbms": "env_sensor",
+    "table": "weather_readings",
+    "readings": "",
+    "group_by_attributes": ["site", "id"],
+    "schema": {
+        "site": {"type": "string", "bring": "[site]"},
+        "topic": {"type": "string", "store_topic": true},
+        "id": {"type": "string", "store_topic": true, "apply": "md5"},
+        "value": {"type": "float", "bring": "[value]"}
+    }
+}}>
+
+blockchain insert where policy = !new_policy and local = true and master = !ledger_conn
+
+<run msg client where
+    broker = local and
+    master_node = !ledger_conn and
+    topic = (
+        name = "weather/#" and
+        policy = weather-by-topic and
+        auto_uns = true
+    )
+>
+```
+
+For a message published to `weather/plant1/temperature`:
+
+```json
+{"site": "plant1", "value": 22.5}
+```
+
+The UNS object for that topic has:
+
+```text
+where = site = 'plant1' and id = '126296fa2661bbc8871fa10aba0f757a'
+```
+
+Alternatively, use the readable topic instead of its hash:
+
+```json
+"group_by_attributes": ["site", "topic"]
+```
+
+The same message then produces:
+
+```text
+where = site = 'plant1' and topic = 'weather/plant1/temperature'
+```
+
+The `where` is set when the UNS object is created, so the site value should remain consistent for messages on that topic.
 
 ## Publishing MQTT Data
 

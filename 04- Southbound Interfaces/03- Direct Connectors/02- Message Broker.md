@@ -159,6 +159,8 @@ policy_id = telegraf-mapping
     "table": "bring [sensor]",
     "readings": "",
     "schema": {
+        "topic": {"type": "string", "store_topic": true},
+        "id": {"type": "string", "store_topic": true, "apply": "md5"},
         "timestamp": {
             "type": "timestamp",
             "default": "now()",
@@ -179,6 +181,8 @@ run msg client where broker=local and log=false and topic=(name=my-topic and pol
 
 Once inserted, `topic=(name=... and policy=!new_policy)` replaces the inline `dbms=... and table=... and column....`
 parameters entirely — the mapping lives in the policy instead.
+
+`topic` stores the received MQTT topic; `id` stores its MD5 hash. See [Registering a Mapping Policy](../../06-%20Networking%20%26%20Security/05-%20MQTT%20Message%20Broker.md#registering-a-mapping-policy) for details.
 
 > **Fixed two bugs in this example:** (1) `"id"` was hardcoded as `"my-policy"`, ignoring the `policy_id` variable
 > set right above it — now it references `!policy_id` so that variable actually does something. (2) The final
