@@ -219,6 +219,8 @@ objects be defined per attribute value (e.g. per `device_name`).
         "group_by_attributes": ["device_name"],
         "readings": "",
         "schema": {
+            "topic": {"type": "string", "store_topic": true},
+            "id": {"type": "string", "store_topic": true, "apply": "md5"},
             "timestamp": {"type": "timestamp", "bring": "[timestamp]"},
             "device_name": {"type": "string", "bring": "[device_name]"},
             "value": {"type": "float", "bring": "[value]"}
@@ -228,6 +230,8 @@ objects be defined per attribute value (e.g. per `device_name`).
 
 process !local_scripts/node-deployment/policies/publish_policy.al
 ```
+
+`topic` stores the received MQTT topic; `id` stores its MD5 hash. See [Registering a Mapping Policy](../../06-%20Networking%20%26%20Security/05-%20MQTT%20Message%20Broker.md#registering-a-mapping-policy) for details.
 
 2. Subscribe using the policy:
 

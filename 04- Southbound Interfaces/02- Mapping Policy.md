@@ -779,6 +779,7 @@ For regular mapped values, the supplied implementation supports:
 
 - `epoch_to_datetime`
 - `json_dump`
+- `md5`, `sha256`, and `sha512`
 
 ### `epoch_to_datetime`
 
