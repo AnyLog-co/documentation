@@ -42,6 +42,195 @@ AnyLog can act as an OPC-UA client, pulling data from any OPC-UA server and stre
 
 ---
 
+## Get endpoints
+
+List the server's advertised endpoint URLs, security policies, and security modes. This discovery command does not require a login or client certificate.
+
+```anylog
+get opcua endpoints where url = opc.tcp://127.0.0.1:4847
+```
+
+Example output:
+
+```text
+OPCUA Endpoints
+Security Policy       Security Mode  Endpoint URL
+---------------------|--------------|------------------------|
+Basic256Sha256       |SignAndEncrypt|opc.tcp://127.0.0.1:4847|
+Aes128_Sha256_RsaOaep|SignAndEncrypt|opc.tcp://127.0.0.1:4847|
+Aes256_Sha256_RsaPss |SignAndEncrypt|opc.tcp://127.0.0.1:4847|
+```
+
+---
+
+## Security
+
+When an OPC-UA server requires authentication and a secure channel, provide the username and password together with the security policy, security mode, client certificate, and client private key:
+
+| Option | Description |
+|---|---|
+| `user`, `password` | Username and password, when required by the server. |
+| `security_policy` | Security policy advertised by the server, such as `Basic256Sha256`. |
+| `security_method` | Security mode: `Sign` or `SignAndEncrypt`. |
+| `public_cert` | Path to the client certificate. |
+| `private_cert` | Path to the matching client private key. |
+
+When enabling a secure channel, all four security and certificate options are required. The files must be accessible to the AnyLog node, and the server may need to trust the client certificate. Protect the private key and replace the example credentials and paths with your own. Use [Get endpoints](#get-endpoints) to find the policies and modes advertised by the server.
+
+These options can be used with `get opcua struct`, `get opcua values`, `get plc metadata where type = opcua`, and `run plc client where type = opcua`. The unified `get plc struct` and `get plc values` forms also accept them.
+
+### Create an OPC UA client certificate
+
+The following AnyLog Enterprise commands create a CA-signed client certificate. Use an existing CA instead of step 1 if appropriate. The `opcua_client` profile adds the AnyLog OPC UA application URI and client authentication extensions to the certificate request.
+
+1. Create a certificate authority:
+
+   ```anylog
+   <id generate certificate authority where
+       org = OPCUA_CA_NEW and
+       hostname = opcua-ca and
+       output_name = OPCUA_CA_NEW and
+       expiration_days = 3650
+   >
+   ```
+
+2. Create a client certificate request:
+
+   ```anylog
+   <id generate certificate request where
+       org = "AnyLog OPC UA Client" and
+       output_name = opcua_client_01 and
+       profile = opcua_client
+   >
+   ```
+
+3. Sign the request with the new CA or existing one:
+
+   ```anylog
+   <id sign certificate request where
+       ca_org = OPCUA_CA_NEW and
+       ca_output_name = OPCUA_CA_NEW and
+       server_org = "AnyLog OPC UA Client" and
+       output_name = opcua_client_01 and
+       expiration_days = 730
+   >
+   ```
+
+The resulting client certificate and key are `!pem_dir/opcua_client_01.crt` and `!pem_dir/opcua_client_01.key`. Configure the server to trust the client certificate or its CA, as required by the server, and protect the private keys.
+
+Use the certificate and key in an OPC UA command:
+
+```anylog
+<get opcua struct where
+    url = opc.tcp://REMOTE_IP:4840 and
+    node = "ns=2;s=MIX-GW01/DMX-002/" and
+    user = AAA and
+    password = BBB and
+    security_policy = Basic256Sha256 and
+    security_method = SignAndEncrypt and
+    public_cert = !pem_dir/opcua_client_01.crt and
+    private_cert = !pem_dir/opcua_client_01.key and
+    limit = 10
+>
+```
+
+Alternatively, the [OPC-UA Security folder](./04-1%20OPC-UA%20Security/) contains scripts for creating self-signed PEM client certificates and a [usage guide](./04-1%20OPC-UA%20Security/README.md). For example, use existing files created by the scripts:
+
+```anylog
+<get opcua struct where
+    url = opc.tcp://REMOTE_IP:4840 and
+    node = "ns=2;s=MIX-GW01/DMX-002/" and
+    user = AAA and
+    password = BBB and
+    security_policy = Basic256Sha256 and
+    security_method = SignAndEncrypt and
+    public_cert = !pem_dir/opcua_client_02/client_cert.pem and
+    private_cert = !pem_dir/opcua_client_02/client_key.pem and
+    limit = 10
+>
+
+<get opcua struct where
+    url = opc.tcp://REMOTE_IP:4840 and
+    node = "ns=2;s=MIX-GW01/DMX-002/" and
+    user = AAA and
+    password = BBB and
+    security_policy = Basic256Sha256 and
+    security_method = SignAndEncrypt and
+    public_cert = !pem_dir/opcua_client_03/client_cert.pem and
+    private_cert = !pem_dir/opcua_client_03/client_key.pem and
+    limit = 10
+>
+```
+
+**Browse the structure:**
+
+```anylog
+<get opcua struct where
+    url = opc.tcp://REMOTE_IP:4840 and
+    user = AAA and
+    password = BBB and
+    security_policy = Basic256Sha256 and
+    security_method = SignAndEncrypt and
+    public_cert = /tmp/anylog_opcua.pem and
+    private_cert = /tmp/anylog_opcua_key.pem and
+    node = "ns=2;i=1001"
+>
+```
+
+**Read metadata:**
+
+```anylog
+<get plc metadata where
+    type = opcua and
+    url = opc.tcp://REMOTE_IP:4840 and
+    user = AAA and
+    password = BBB and
+    security_policy = Basic256Sha256 and
+    security_method = SignAndEncrypt and
+    public_cert = /tmp/anylog_opcua.pem and
+    private_cert = /tmp/anylog_opcua_key.pem and
+    node = "ns=2;i=1001" and
+    path = true
+>
+```
+
+**Read values:**
+
+```anylog
+<get opcua values where
+    url = opc.tcp://REMOTE_IP:4840 and
+    user = AAA and
+    password = BBB and
+    security_policy = Basic256Sha256 and
+    security_method = SignAndEncrypt and
+    public_cert = /tmp/anylog_opcua.pem and
+    private_cert = /tmp/anylog_opcua_key.pem and
+    node = "ns=2;i=1001"
+>
+```
+
+**Start a client:**
+
+```anylog
+<run plc client where
+    type = opcua and
+    name = secure_opcua and
+    url = opc.tcp://REMOTE_IP:4840 and
+    user = AAA and
+    password = BBB and
+    security_policy = Basic256Sha256 and
+    security_method = SignAndEncrypt and
+    public_cert = /tmp/anylog_opcua.pem and
+    private_cert = /tmp/anylog_opcua_key.pem and
+    frequency = 10 and
+    dbms = env_sensor and
+    table = opcua_data and
+    node = "ns=2;i=1001"
+>
+```
+
+---
+
 ## Explore the server
 
 ### Get namespaces
@@ -231,9 +420,98 @@ traversal starts from the root, unless a node is specified to serve as the root.
 
 ---
 
+## Read node metadata
+
+Use `get plc metadata` to read a node's browse name, display name, class, data type, description, and `HasProperty` property values. It does not read the node's measurement value.
+
+```anylog
+<get plc metadata where type = opcua and
+    url = opc.tcp://127.0.0.1:4847 and
+    node = "ns=2;g=9b98bb9a-be6c-fe8e-2fb7-cd7716904331" and
+    path = true
+>
+```
+
+Example output:
+
+```text
+[parent] i=85
+    Path        : /Objects
+    BrowseName  : Objects
+    DisplayName : Objects
+    NodeClass   : Object
+    Description : None
+[parent] ns=2;g=10c468ba-b698-a557-2a1b-0ec8b65b2c1f
+    Path        : /Objects/PumpStation1
+    BrowseName  : PumpStation1
+    DisplayName : PumpStation1
+    NodeClass   : Object
+    Description : Main municipal pump station 1
+    Property    : Vendor = Schneider Electric
+    Property    : Site = North Plant
+    Property    : Area = Wastewater / Lift Station
+    Property    : Location = Building A
+    Property    : AssetId = PS-001
+    Property    : Controller = Modicon M580 (EAE EcoRT)
+    Property    : CommissionedDate = 2023-06-15
+    Property    : Criticality = High
+[parent] ns=2;g=2f3d0724-97f3-20bd-24b2-c2f1943ab1ae
+    Path        : /Objects/PumpStation1/flow
+    BrowseName  : flow
+    DisplayName : flow
+    NodeClass   : Object
+    Description : Inlet flow transmitter
+    Property    : Vendor = Endress+Hauser
+    Property    : Model = Promag W 400
+    Property    : SerialNumber = SN-FLOW-001
+    Property    : DeviceType = FlowMeter
+    Property    : TagId = FT-101
+    Property    : Protocol = HART / 4-20mA
+    Property    : Mode = Auto
+    Property    : LineSize = DN150
+    Property    : CalibrationDate = 2026-03-10
+    Property    : NextCalibrationDue = 2027-03-10
+[parent] ns=2;g=5dc8ef01-fa48-bd3c-93c0-56137414314c
+    Path        : /Objects/PumpStation1/flow/analogInputBaseExt
+    BrowseName  : analogInputBaseExt
+    DisplayName : analogInputBaseExt
+    NodeClass   : Object
+    Description : None
+[parent] ns=2;g=738b1fbf-ad44-9187-0a04-81fad9c721c6
+    Path        : /Objects/PumpStation1/flow/analogInputBaseExt/analogInputBase
+    BrowseName  : analogInputBase
+    DisplayName : analogInputBase
+    NodeClass   : Object
+    Description : None
+[parent] ns=2;g=f08127ff-90f2-0be8-3299-57d7d5a36177
+    Path        : /Objects/PumpStation1/flow/analogInputBaseExt/analogInputBase/IThis
+    BrowseName  : IThis
+    DisplayName : IThis
+    NodeClass   : Object
+    Description : None
+[node] ns=2;g=9b98bb9a-be6c-fe8e-2fb7-cd7716904331
+    Path        : /Objects/PumpStation1/flow/analogInputBaseExt/analogInputBase/IThis/Pv
+    BrowseName  : Pv
+    DisplayName : Pv
+    NodeClass   : Variable
+    DataType    : Float
+    Description : Inlet volumetric flow rate process value (m3/h)
+    Property    : EngineeringUnits = m3/h
+    Property    : EURange = 0..200
+    Property    : InstrumentRange = 0..250
+    Property    : AlarmHigh = 160.0
+    Property    : AlarmHighHigh = 185.0
+    Property    : AlarmLow = 10.0
+    Property    : SamplingRateMs = 1000
+```
+
+By default, the output also includes metadata for parent nodes up to `Objects`; set `parents = false` to show only the selected node. `path = true` adds the browse-name path to each node in the output, such as `/Objects/PumpStation1/flow/analogInputBaseExt/analogInputBase/IThis/Pv`. Its default is `false`; it does not change which nodes or properties are returned. If required by the server, supply `user`, `password`, `security_policy`, `security_method`, `public_cert`, and `private_cert`.
+
+---
+
 ## Read node values
 
-Node values are retrieved with the `get plc values` command:
+Node values are retrieved with the `get plc values` command. For authentication and secure-channel options, see [Security](#security).
 
 ```anylog
 <get plc values where type = opcua and
@@ -248,6 +526,9 @@ Node values are retrieved with the `get plc values` command:
 |---|---|
 | `url` | OPC UA server endpoint. |
 | `user` / `password` | Credentials required by the server. |
+| `security_policy` | Security policy advertised by the server. |
+| `security_method` | Security mode: `Sign` or `SignAndEncrypt`. |
+| `public_cert` / `private_cert` | Paths to the client certificate and matching private key. |
 | `node` | One or more node IDs. |
 | `nodes` | A comma-separated list of nodes within square brackets. |
 | `include` | Additional attributes returned with the value: `id`, `name`, `source_timestamp`, `server_timestamp`, `status_code`, or `all`. |
@@ -286,7 +567,7 @@ Examples:
 
 ## Continuous data pull
 
-Stream data from OPC-UA into the local database continuously:
+Stream data from OPC-UA into the local database continuously. For authentication and secure-channel options, see [Security](#security):
 
 ```anylog
 <run plc client where type = opcua and
@@ -301,6 +582,10 @@ Stream data from OPC-UA into the local database continuously:
 | Option | Description |
 |---|---|
 | `name` | Unique client name. |
+| `user` / `password` | Credentials required by the server. |
+| `security_policy` | Security policy advertised by the server. |
+| `security_method` | Security mode: `Sign` or `SignAndEncrypt`. |
+| `public_cert` / `private_cert` | Paths to the client certificate and matching private key. |
 | `frequency` | Read frequency in seconds, or in hz (e.g. `10 hz`). |
 | `node` / `nodes` | One or more node IDs. |
 | `policy` | Use a policy to determine nodes and table (alternative to specifying nodes inline). |
