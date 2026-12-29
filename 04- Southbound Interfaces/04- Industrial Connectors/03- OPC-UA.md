@@ -74,7 +74,8 @@ the structure and behavior of nodes (ObjectTypes, VariableTypes, DataTypes). Eac
 parent-child hierarchy.
 
 The `get opcua struct` command navigates the tree and produces different outputs based on the command variables. The
-traversal starts from the root, unless a node is specified to serve as the root.
+traversal starts from the root, unless a node is specified to serve as the root. The equivalent unified command is
+`get plc struct where type = opcua`.
 
 ```anylog
 get opcua struct where url = [connect string] and [options]
@@ -94,12 +95,14 @@ get opcua struct where url = [connect string] and [options]
 | `append` | If output is a file, a `true` value appends to it (default `false`). |
 | `format` | Output format (see below). |
 | `validate` | If `true`, reads each node's value to confirm it is readable (see below). |
+| `properties_as_variables` | If `true`, include `HasProperty` nodes as separate variables during traversal. Default: `false`, which skips them. |
 | `schema` | If `true`, includes the table schema for each tag. |
 | `dbms` / `table` | Used when generating `run_client` or `policy` output. |
 | `frequency` | Used when generating `run_client` output. |
 | `target` | Variables for the `blockchain insert` commands (used with `format = policy`). |
 | `auto_uns` | Used with `format = run_client`. `true` copies it onto the generated `run plc client` command so the data is registered in the UNS. Requires `master_node`. |
 | `master_node` | Used with `format = run_client`. The master node (`ip:port`) that holds the UNS policies. Required when `auto_uns = true`. |
+| `uns_metadata` | Used with `format = run_client`. `true` copies the option onto the generated command to include OPC-UA descriptions and properties in UNS objects. |
 | `group_by_attributes` | Used with `format = run_client` and `auto_uns = true`. Copied onto the generated `run plc client` command. |
 
 **Format options:**
@@ -122,6 +125,9 @@ get opcua struct where url = [connect string] and [options]
   * In other cases, the output includes a `validate` attribute assigned `success` or `failure`.
   * The summary chart includes a counter for the number of nodes that failed to generate a value.
 
+`properties_as_variables` controls whether OPC-UA properties are browsed as separate nodes. It is independent of
+`uns_metadata`, which copies available property values into UNS objects when the client registers those objects.
+
 **Traversal examples:**
 
 ```anylog
@@ -139,6 +145,9 @@ get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer a
 
 # Browse from a specific node, including attribute info
 get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and output = stdout and node="ns=6;s=MyObjectsFolder" and attributes = *
+
+# Include HasProperty nodes as variables
+get plc struct where type = opcua and url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and properties_as_variables = true
 
 # Limit by depth and filter by classes "variable" and "object"
 get opcua struct where url = opc.tcp://10.0.0.111:53530/OPCUA/SimulationServer and output = stdout and depth = 4 and class = variable and class = object
@@ -219,6 +228,7 @@ run plc client where type = opcua and name = [unique name] and url = [connect st
 | `auto_uns` | `true` to register the ingested data in the Unified Namespace (UNS). Requires `master_node`. The default is `true` on AnyLog Enterprise and `false` on EdgeDataLake. |
 | `master_node` | Master node (`ip:port`) that holds the UNS policies. Required when `auto_uns = true`. |
 | `uns_prefix` | Optional UNS path prefix for the leaves, for example `opc_stations_uns3`. Used with `auto_uns = true`. |
+| `uns_metadata` | With `auto_uns = true`, copy available OPC-UA descriptions and properties into UNS objects. Default: `false`. |
 | `group_by_attributes` | Optional list of constant names stored as a `where` clause on each UNS object. |
 | `constants` | Optional JSON object of constant values copied onto each row and each UNS object. |
 
@@ -852,10 +862,192 @@ blockchain get uns where name = rig_name bring.extend
 
 ---
 
+### One row per OPC-UA node
+
+The following examples use two alternative mapping policies: one writes all nodes to a shared table, and the other writes one table per OPC-UA data type. Both use `auto_uns = true` and `uns_metadata = true`.
+
+These layouts can also be used for the [multiple weather stations](#use-case-with-multiple-weather-stations-with-multiple-operators) use case. They store a separate row for each node; the weather-stations mapping instead places measurements from several nodes into columns of the same row. Use a distinct `site` for each station; if servers have identical browse paths, also use distinct `uns_prefix` values.
+
+* `auto_params: true` is a **mapping policy** option. It creates a separate row for each node read, with fields including `id`, `name`, `path`, `value`, and, when available, `dataType`. This lets you omit a manual `params` list from the policy, which is useful for setups with many nodes. The nodes must still be supplied to the client.
+* `"bring": "[dataType]"` copies the OPC-UA data type into a schema column. The value retains the type name's capitalization, such as `Float` or `Int16`.
+* `"bring": "[id]"` with `"apply": "sha256"` stores a hash of the node ID in `object_id`. This is a data column, not the UNS object policy ID.
+* `group_by_attributes` selects the values used in the UNS object's `where` clause. The examples use the node hash and `site`; the shared-table policy also includes `dataType`. The UNS object is created after a read supplies all grouping values.
+* `uns_metadata = true` copies available OPC-UA descriptions and properties from nodes along the browse path into their UNS objects. An OPC-UA property is a Variable node linked to another node by a `HasProperty` reference, such as `EngineeringUnits` when the server exposes it. Readable, non-reserved property browse names and values are added to the UNS object. These properties are not added as database columns, and existing UNS objects are not updated by this option.
+
+#### One shared table
+
+Use one shared table to store readings from all nodes and data types in the same schema. This simplifies querying across nodes without managing a separate table for each data type; `object_id`, `site`, and `dataType` identify the readings for each UNS object.
+
+Mapping policy:
+
+```json
+{
+  "mapping": {
+    "id": "opcua_one_shared_table",
+    "name": "opcua_one_shared_table",
+    "dbms": "env_sensor",
+    "table": "opcua_all_data",
+    "group_by_attributes": ["object_id", "site", "dataType"],
+    "readings": "",
+    "auto_params": true,
+    "schema": {
+      "timestamp": {"type": "timestamp", "default": "now()", "bring": "[timestamp]"},
+      "site": {"type": "str", "default": null, "bring": "[site]"},
+      "id": {"type": "str", "default": null, "bring": "[id]"},
+      "dataType": {"type": "str", "default": null, "bring": "[dataType]"},
+      "object_id": {"type": "str", "default": null, "bring": "[id]", "apply": "sha256"},
+      "path": {"type": "str", "default": null, "bring": "[path]"},
+      "name": {"type": "str", "default": null, "bring": "[name]"},
+      "value": {"type": "str", "default": null, "bring": "[value]"}
+    }
+  }
+}
+```
+
+Set `!ledger_conn` to the master node. Assign the JSON to `opcua_shared_policy` using `<opcua_shared_policy = ...>`, then insert it:
+
+```anylog
+blockchain insert where policy = !opcua_shared_policy and local = true and master = !ledger_conn
+```
+
+All node readings go to `env_sensor.opcua_all_data`. The `site` column is populated from the command's constant.
+
+Before running either client command, replace `REMOTE_IP` and the node IDs with values from the server, and configure any authentication or security options required by the server.
+
+```anylog
+<run plc client where
+    type = opcua and
+    name = client_opcua_shared and
+    url = "opc.tcp://REMOTE_IP:4840" and
+    frequency = 10 and
+    dbms = env_sensor and
+    auto_uns = true and
+    master_node = !ledger_conn and
+    uns_prefix = test/opcua_shared and
+    uns_metadata = true and
+    policy = opcua_one_shared_table and
+    constants = '{"site": "WS-001"}' and
+    nodes = ["ns=2;i=1001",
+             "ns=2;i=1002"]
+>
+```
+
+With these policies, `auto_params = true` produces one row per node: the measurement goes into the single `value` column rather than a separate data column for each node. The other columns identify the node and its reading. For example, a database row from another node at site `WS-001`:
+
+```json
+{
+  "row_id": 91,
+  "insert_timestamp": "2026-12-28 18:06:41.749405",
+  "tsd_name": "0",
+  "tsd_id": 90848,
+  "timestamp": "2026-12-24 17:47:00.000000",
+  "site": "WS-001",
+  "id": "ns=2;s=FAC-GW01/GAS-501/FLOW_SCFH",
+  "datatype": "Float",
+  "object_id": "e46967e0cc31bc9c5e196529b8f5a0fef5b40a71c67e28a320246bad942f530a",
+  "path": "Objects/Corvane/FAC-GW01/GAS-501/FLOW_SCFH",
+  "name": "flow_scfh",
+  "value": "396.0"
+}
+```
+
+For example, if `ns=2;i=1001` is a `Float` with the properties shown below, its UNS object includes:
+
+```json
+{
+  "site": "WS-001",
+  "opcua": {"ns": "ns=2;i=1001", "datatype": "Float"},
+  "dbms": "env_sensor",
+  "table": "opcua_all_data",
+  "column": "value",
+  "description": "Gas flow, from the meter's pulses",
+  "EngineeringUnits": "EUInformation(NamespaceUri='http://www.opcfoundation.org/UA/units/un/cefact', UnitId=12875, DisplayName=LocalizedText(Locale=None, Text='ft3/h'), Description=LocalizedText(Locale=None, Text='ft3/h'))",
+  "EURange": "Range(Low=0.0, High=100.0)",
+  "where": "object_id = '281c7117c1185d06c23977358d1ad4abe0c9724cf02a208cd36cfac870ba231c' and site = 'WS-001' and dataType = 'Float'"
+}
+```
+
+#### One table per data type
+
+Use one table per data type to group readings of the same OPC-UA type. This makes it easier to query or process a particular type without filtering a shared table or creating a table for every node.
+
+Alternative policy. The escaped quotes make the `bring` expression a valid JSON string:
+
+```json
+{
+  "mapping": {
+    "id": "opcua_split_type",
+    "name": "opcua_split_type",
+    "dbms": "env_sensor",
+    "table": "bring \"opcua_split_data_\" [dataType]",
+    "group_by_attributes": ["object_id", "site"],
+    "readings": "",
+    "auto_params": true,
+    "schema": {
+      "timestamp": {"type": "timestamp", "default": "now()", "bring": "[timestamp]"},
+      "site": {"type": "str", "default": null, "bring": "[site]"},
+      "id": {"type": "str", "default": null, "bring": "[id]"},
+      "object_id": {"type": "str", "default": null, "bring": "[id]", "apply": "sha256"},
+      "path": {"type": "str", "default": null, "bring": "[path]"},
+      "name": {"type": "str", "default": null, "bring": "[name]"},
+      "value": {"type": "str", "default": null, "bring": "[value]"}
+    }
+  }
+}
+```
+
+Assign the JSON to `opcua_split_policy` using `<opcua_split_policy = ...>`, then insert it:
+
+```anylog
+blockchain insert where policy = !opcua_split_policy and local = true and master = !ledger_conn
+```
+
+The `table` expression appends the node's `dataType` to the prefix. For example, `Float` and `Int16` readings go to `opcua_split_data_float` and `opcua_split_data_int16`. The suffix is lowercase.
+
+```anylog
+<run plc client where
+    type = opcua and
+    name = client_opcua_split and
+    url = "opc.tcp://REMOTE_IP:4840" and
+    frequency = 10 and
+    dbms = env_sensor and
+    auto_uns = true and
+    master_node = !ledger_conn and
+    uns_prefix = test/opcua_split and
+    uns_metadata = true and
+    policy = opcua_split_type and
+    constants = '{"site": "WS-001"}' and
+    nodes = ["ns=2;i=1001",
+             "ns=2;i=1002"]
+>
+```
+
+For the same `Float` node and properties, the UNS object includes:
+
+```json
+{
+  "site": "WS-001",
+  "opcua": {"ns": "ns=2;i=1001", "datatype": "Float"},
+  "dbms": "env_sensor",
+  "table": "opcua_split_data_float",
+  "column": "value",
+  "description": "Gas flow, from the meter's pulses",
+  "EngineeringUnits": "EUInformation(NamespaceUri='http://www.opcfoundation.org/UA/units/un/cefact', UnitId=12875, DisplayName=LocalizedText(Locale=None, Text='ft3/h'), Description=LocalizedText(Locale=None, Text='ft3/h'))",
+  "EURange": "Range(Low=0.0, High=100.0)",
+  "where": "object_id = '281c7117c1185d06c23977358d1ad4abe0c9724cf02a208cd36cfac870ba231c' and site = 'WS-001'"
+}
+```
+
+The examples use different client names and UNS prefixes so they do not share the same UNS paths.
+
+---
+
 ### Use case with multiple weather stations with multiple operators
 
 Each operator runs one client into the same fixed table `weather_stations_opcua`, with `auto_uns = true`.  
 The mapping policy below sets the table and the columns for the weather readings and for the constants. The policy, the nodes, the UNS prefix `opcua_ws_stations`, and the constant names are the same on every operator.  
+
+For alternative layouts with one row per node, see [One shared table](#one-shared-table) and [One table per data type](#one-table-per-data-type).
 
 #### Browse the station object
 
