@@ -168,14 +168,20 @@ b) Sign policies they add to the blockchain.
 Command:
 
 ```anylog
-id create keys for node where password = [password] and keys_file = [file path and name]
+<id create keys for node where
+    password = [password] and
+    keys_file = [file path and name]
+>
 ```
 
 `keys_file` is optional. Examples:
 
 ```anylog
 id create keys for node where password = my_password
-id create keys for node where password = my_password and keys_file = !usb_path/my_keys
+<id create keys for node where
+    password = my_password and
+    keys_file = !usb_path/my_keys
+>
 ```
 
 If a file name is given, the keys are stored there (which can be on removable media, letting the user physically
@@ -278,7 +284,10 @@ policy with the publisher's public key and signature so the publisher can be aut
 authorization validated.
 
 ```anylog
-id sign [JSON Policy] where key = [private key] and password = [password]
+<id sign [JSON Policy] where
+    key = [private key] and
+    password = [password]
+>
 id sign [JSON Policy] where password = [password]
 ```
 
@@ -288,7 +297,10 @@ place.
 Examples:
 
 ```anylog
-id sign !json_script where key = !my_key and password = my_password
+<id sign !json_script where
+    key = !my_key and
+    password = my_password
+>
 id sign !json_script where password = my_password
 ```
 
@@ -313,7 +325,12 @@ When a node receives a command from a peer, it uses the peer's public key to val
 member.
 
 ```anylog
-id validate where key = [public_key] and command = [command text] and table = [table name] and dbms = [dbms name]
+<id validate where
+    key = [public_key] and
+    command = [command text] and
+    table = [table name] and
+    dbms = [dbms name]
+>
 ```
 
 `table` and `dbms` are optional and used with SQL commands.
@@ -321,8 +338,16 @@ id validate where key = [public_key] and command = [command text] and table = [t
 Examples:
 
 ```anylog
-id validate where key = !public_key and command = copy
-id validate where key = !public_key and command = sql and dbms = lsl_demo and table = ping_sensor
+<id validate where
+    key = !public_key and
+    command = copy
+>
+<id validate where
+    key = !public_key and
+    command = sql and
+    dbms = lsl_demo and
+    table = ping_sensor
+>
 ```
 
 # Setting the signatory
@@ -367,7 +392,10 @@ id encrypt !message !public_key
 ## Decrypting a message
 
 ```anylog
-id decrypt [message text] where key = [private key] and password = [password]
+<id decrypt [message text] where
+    key = [private key] and
+    password = [password]
+>
 ```
 
 If `key` is omitted, the node's own private key is used.
@@ -375,7 +403,10 @@ If `key` is omitted, the node's own private key is used.
 Examples:
 
 ```anylog
-id decrypt !message where key = !private_key and password = !my_password
+<id decrypt !message where
+    key = !private_key and
+    password = !my_password
+>
 id decrypt !message where password = !my_password
 ```
 
@@ -398,7 +429,12 @@ Users and passwords are added per node, and `id add user` can specify an expirat
 access is revoked:
 
 ```anylog
-id add user where name = [user name] and type = [user type] and password = [password] and expiration = [duration]
+<id add user where
+    name = [user name] and
+    type = [user type] and
+    password = [password] and
+    expiration = [duration]
+>
 ```
 
 | Option | Explanation |
@@ -411,7 +447,11 @@ id add user where name = [user name] and type = [user type] and password = [pass
 Example:
 
 ```anylog
-id add user where name = ori and password = 123 and expiration = 2 minutes
+<id add user where
+    name = ori and
+    password = 123 and
+    expiration = 2 minutes
+>
 ```
 
 ## Remove users
@@ -429,13 +469,21 @@ id remove user where name = john
 ## Update password
 
 ```anylog
-id update user password where name = [user name] and old = [old password] and new = [new password]
+<id update user password where
+    name = [user name] and
+    old = [old password] and
+    new = [new password]
+>
 ```
 
 Example:
 
 ```anylog
-id update user password where name = ori and old = 123456 and new = iugsek88ekA
+<id update user password where
+    name = ori and
+    old = 123456 and
+    new = iugsek88ekA
+>
 ```
 
 ## Authenticating HTTP requests
@@ -502,13 +550,26 @@ id generate certificate authority where [command options]
 Example:
 
 ```anylog
-id generate certificate authority where country = US and state = CA and locality = "Redwood City" and org = AnyLog and hostname =  anylog.co
+<id generate certificate authority where
+    country = US and
+    state = CA and
+    locality = "Redwood City" and
+    org = AnyLog and
+    hostname =  anylog.co
+>
 ```
 
 Optional `output_name` and `expiration_days`:
 
 ```anylog
-id generate certificate authority where country = US and state = CA and locality = "Redwood City" and org = AnyLog and output_name = anylogca and expiration_days = 3650
+<id generate certificate authority where
+    country = US and
+    state = CA and
+    locality = "Redwood City" and
+    org = AnyLog and
+    output_name = anylogca and
+    expiration_days = 3650
+>
 ```
 
 Generates two files:
@@ -520,7 +581,7 @@ Generates two files:
 
 ## Generating a certificate request
 
-A non-member server is represented by a Certificate Request (CR) and a private key:
+A non-member server or an OPC UA client can be represented by a Certificate Request (CR) and a private key:
 
 ```anylog
 id generate certificate request where [command options]
@@ -537,18 +598,48 @@ id generate certificate request where [command options]
 | hostname | The URL of the node issuing the CR. |
 | ip | The IP of the node issuing the CR. |
 | output_name | Optional. PEM stem for the server files. With `output_name = acme-inc`, creates `acme-inc.csr` / `.key` / `.pem` (case preserved). Without it, legacy `server-[org]-*` naming is used. |
+| profile | Optional. Set `profile = opcua_client` to add the AnyLog OPC UA application URI, client authentication, and client key usage extensions. If `hostname` is omitted, this profile uses the local hostname. |
 
 Example:
 
 ```anylog
-id generate certificate request where country = US and state = CA and locality = "Redwood City" and org = "Acme Inc" and alt_name =  24.5.219.50 and hostname =  acme.co and ip = "192.56.76.4"
+<id generate certificate request where
+    country = US and
+    state = CA and
+    locality = "Redwood City" and
+    org = "Acme Inc" and
+    alt_name =  24.5.219.50 and
+    hostname =  acme.co and
+    ip = "192.56.76.4"
+>
 ```
 
 Optional `output_name`:
 
 ```anylog
-id generate certificate request where country = US and state = CA and locality = "Redwood City" and org = "Acme Inc" and alt_name = 24.5.219.50 and hostname = acme.co and ip = "192.56.76.4" and output_name = acme-inc
+<id generate certificate request where
+    country = US and
+    state = CA and
+    locality = "Redwood City" and
+    org = "Acme Inc" and
+    alt_name = 24.5.219.50 and
+    hostname = acme.co and
+    ip = "192.56.76.4" and
+    output_name = acme-inc
+>
 ```
+
+For an OPC UA client:
+
+```anylog
+<id generate certificate request where
+    org = "AnyLog OPC UA Client" and
+    output_name = opcua_client_01 and
+    profile = opcua_client
+>
+```
+
+See [OPCUA Client AnyLog Certificates Setup](../../../04-%20Southbound%20Interfaces/04-%20Industrial%20Connectors/04-1%20OPC-UA%20Security/OPCUA%20Client%20AnyLog%20Certificates%20Setup.md) for usage.
 
 Generates three files:
 
@@ -578,13 +669,22 @@ id sign certificate request where [command options]
 Example (local sign — CA key available on this node):
 
 ```anylog
-id sign certificate request where ca_org = AnyLog and server_org = "Acme Inc"
+<id sign certificate request where
+    ca_org = AnyLog and
+    server_org = "Acme Inc"
+>
 ```
 
 Optional naming and expiration:
 
 ```anylog
-id sign certificate request where ca_org = AnyLog and ca_output_name = anylogca and server_org = "Acme Inc" and output_name = acme-inc and expiration_days = 825
+<id sign certificate request where
+    ca_org = AnyLog and
+    ca_output_name = anylogca and
+    server_org = "Acme Inc" and
+    output_name = acme-inc and
+    expiration_days = 825
+>
 ```
 
 Generates one file:
@@ -596,18 +696,44 @@ Generates one file:
 ## Generating and signing a certificate request for the AnyLog node itself
 
 ```anylog
-id generate certificate request where country = US and state = CA and locality = "Palo Alto" and org = "Node 128" and alt_name = 10.0.0.78 and hostname = anylog.co and ip = "192.38.78.8"
+<id generate certificate request where
+    country = US and
+    state = CA and
+    locality = "Palo Alto" and
+    org = "Node 128" and
+    alt_name = 10.0.0.78 and
+    hostname = anylog.co and
+    ip = "192.38.78.8"
+>
 ```
 
 ```anylog
-id sign certificate request where ca_org = AnyLog and server_org = "Node 128"
+<id sign certificate request where
+    ca_org = AnyLog and
+    server_org = "Node 128"
+>
 ```
 
 Optional naming and expiration:
 
 ```anylog
-id generate certificate request where country = US and state = CA and locality = "Palo Alto" and org = "Node 128" and alt_name = 10.0.0.78 and hostname = anylog.co and ip = "192.38.78.8" and output_name = node-128
-id sign certificate request where ca_org = AnyLog and ca_output_name = anylogca and server_org = "Node 128" and output_name = node-128 and expiration_days = 825
+<id generate certificate request where
+    country = US and
+    state = CA and
+    locality = "Palo Alto" and
+    org = "Node 128" and
+    alt_name = 10.0.0.78 and
+    hostname = anylog.co and
+    ip = "192.38.78.8" and
+    output_name = node-128
+>
+<id sign certificate request where
+    ca_org = AnyLog and
+    ca_output_name = anylogca and
+    server_org = "Node 128" and
+    output_name = node-128 and
+    expiration_days = 825
+>
 ```
 
 ## Optional: remote signing with a master (`certificate_authority`)
@@ -628,7 +754,14 @@ When `certificate_authority = ip:port` (or a param such as `!master_node`) is se
 Create the CA once. The private key stays on the Master:
 
 ```anylog
-id generate certificate authority where country = US and state = CA and locality = "Redwood City" and org = AnyLogCA and output_name = anylogca and expiration_days = 3650
+<id generate certificate authority where
+    country = US and
+    state = CA and
+    locality = "Redwood City" and
+    org = AnyLogCA and
+    output_name = anylogca and
+    expiration_days = 3650
+>
 ```
 
 Expected files under `!pem_dir`:
@@ -643,7 +776,11 @@ Expected files under `!pem_dir`:
 **1. Generate the certificate request** (private key stays on the Operator):
 
 ```anylog
-id generate certificate request where org = AnyLog and output_name = my_cert1 and hostname = my_cert1
+<id generate certificate request where
+    org = AnyLog and
+    output_name = my_cert1 and
+    hostname = my_cert1
+>
 ```
 
 Expected files under `!pem_dir`:
@@ -658,7 +795,14 @@ Expected files under `!pem_dir`:
 
 ```anylog
 set master_node = 192.168.1.88:32048
-id sign certificate request where ca_org = AnyLogCA and ca_output_name = anylogca and server_org = AnyLog and output_name = my_cert1 and expiration_days = 825 and certificate_authority = !master_node
+<id sign certificate request where
+    ca_org = AnyLogCA and
+    ca_output_name = anylogca and
+    server_org = AnyLog and
+    output_name = my_cert1 and
+    expiration_days = 825 and
+    certificate_authority = !master_node
+>
 ```
 
 Expected result on the Operator: `my_cert1.crt` under `!pem_dir` (alongside the existing `.csr` / `.key` / `.pem`).
@@ -718,15 +862,44 @@ An example Postman configuration is available at [Using Postman](../../../05-%20
 ### Generating certificates
 
 ```anylog
-id generate certificate authority where country = US and state = CA and locality = "Redwood City" and org = AnyLog and hostname =  anylog.co
+<id generate certificate authority where
+    country = US and
+    state = CA and
+    locality = "Redwood City" and
+    org = AnyLog and
+    hostname =  anylog.co
+>
 
-id generate certificate request where country = US and state = CA and locality = "Redwood City" and org = "Acme Inc" and alt_name = 10.0.0.78 and hostname =  acme.co and ip = "10.0.0.78"
+<id generate certificate request where
+    country = US and
+    state = CA and
+    locality = "Redwood City" and
+    org = "Acme Inc" and
+    alt_name = 10.0.0.78 and
+    hostname =  acme.co and
+    ip = "10.0.0.78"
+>
 
-id sign certificate request where ca_org = AnyLog and server_org = "Acme Inc"
+<id sign certificate request where
+    ca_org = AnyLog and
+    server_org = "Acme Inc"
+>
 
-id generate certificate request where country = US and state = CA and locality = "Palo Alto" and org = "Node 128" and alt_name = 10.0.0.78 and alt_name = 24.5.219.50 and hostname =  anylog.co and ip = "10.0.0.78"
+<id generate certificate request where
+    country = US and
+    state = CA and
+    locality = "Palo Alto" and
+    org = "Node 128" and
+    alt_name = 10.0.0.78 and
+    alt_name = 24.5.219.50 and
+    hostname =  anylog.co and
+    ip = "10.0.0.78"
+>
 
-id sign certificate request where ca_org = AnyLog and server_org = "Node 128"
+<id sign certificate request where
+    ca_org = AnyLog and
+    server_org = "Node 128"
+>
 ```
 
 ### cURL command using a certificate
