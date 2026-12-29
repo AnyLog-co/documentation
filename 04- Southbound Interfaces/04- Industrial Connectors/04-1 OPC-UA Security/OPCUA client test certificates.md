@@ -1,4 +1,4 @@
-# OPC UA client certificate scripts
+# OPCUA client test certificates
 
 [opcua_cert.sh](./opcua_cert.sh) and [opcua_cert.py](./opcua_cert.py) create a self-signed OPC UA client certificate and matching private key in PEM format. Run either script on the AnyLog node, or copy the generated files to a location accessible to it.
 
