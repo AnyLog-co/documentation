@@ -17,7 +17,9 @@ The following AnyLog Enterprise commands create a CA-signed client certificate. 
    >
    ```
 
-2. Create a client certificate request:
+2. Create a client certificate request adding the `opcua_client` profile:
+
+   See [Generating a certificate request](../../../06-%20Networking%20%26%20Security/07-%20Security/01-%20Built-in%20Authentication/01-%20Authentication.md#generating-a-certificate-request) for the available options.
 
    ```anylog
    <id generate certificate request where

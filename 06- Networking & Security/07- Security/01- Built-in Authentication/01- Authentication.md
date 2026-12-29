@@ -520,7 +520,7 @@ Generates two files:
 
 ## Generating a certificate request
 
-A non-member server is represented by a Certificate Request (CR) and a private key:
+A non-member server or an OPC UA client can be represented by a Certificate Request (CR) and a private key:
 
 ```anylog
 id generate certificate request where [command options]
@@ -537,6 +537,7 @@ id generate certificate request where [command options]
 | hostname | The URL of the node issuing the CR. |
 | ip | The IP of the node issuing the CR. |
 | output_name | Optional. PEM stem for the server files. With `output_name = acme-inc`, creates `acme-inc.csr` / `.key` / `.pem` (case preserved). Without it, legacy `server-[org]-*` naming is used. |
+| profile | Optional. Set `profile = opcua_client` to add the AnyLog OPC UA application URI, client authentication, and client key usage extensions. If `hostname` is omitted, this profile uses the local hostname. |
 
 Example:
 
@@ -549,6 +550,18 @@ Optional `output_name`:
 ```anylog
 id generate certificate request where country = US and state = CA and locality = "Redwood City" and org = "Acme Inc" and alt_name = 24.5.219.50 and hostname = acme.co and ip = "192.56.76.4" and output_name = acme-inc
 ```
+
+For an OPC UA client:
+
+```anylog
+<id generate certificate request where
+    org = "AnyLog OPC UA Client" and
+    output_name = opcua_client_01 and
+    profile = opcua_client
+>
+```
+
+See [OPCUA Client AnyLog Certificates Setup](../../../04-%20Southbound%20Interfaces/04-%20Industrial%20Connectors/04-1%20OPC-UA%20Security/OPCUA%20Client%20AnyLog%20Certificates%20Setup.md) for usage.
 
 Generates three files:
 
